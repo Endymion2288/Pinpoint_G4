@@ -38,3 +38,4 @@ condor_photons/
 build/
 analysis/
 condor_photons/
+*.ssh

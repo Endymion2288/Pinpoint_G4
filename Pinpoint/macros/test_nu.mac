@@ -1,0 +1,35 @@
+
+# ======================================================
+# Detector geometry setup  (/det/)
+# ======================================================
+/control/execute macros/geom.mac
+
+# ======================================================
+# Generator setup  (/gen/gfaser)
+# ======================================================
+
+# Primary generator: gfaser
+/gen/select gfaser
+/gen/gfaser/inputFile  ../test.gfaser.root  # <-- set actual path
+
+# ======================================================
+# Output and analysis options  (/out/)
+# ======================================================
+
+# Output ROOT file name for histograms / ntuples
+/out/fileName nu_test.root
+
+# Flags for extra output detail
+/tracking/storeTrajectory 1
+/out/saveTrack true
+/out/saveTruthHits true
+
+# ======================================================
+# Initialize and run
+# ======================================================
+
+/run/initialize
+# (optionally geometry, cuts, etc., here if you have other messengers)
+
+/run/beamOn 10   # <-- set number of events
+
