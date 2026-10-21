@@ -231,13 +231,14 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     void ConstructWorldLV();
 
     G4double fTungstenPlateThickness = 5 * mm; // thickness of tungsten plate, shared by the pixel and scintillator modules
-    G4double fTungstenHeight = 43 * cm; // height of tungsten plate in pixel module (grew from 42cm; see fTungstenCornerShiftX/Y)
+    G4double fTungstenHeight = 43 * cm; // height of tungsten plate (grew from 42cm; see fTungstenCornerShiftX/Y)
     G4double fTungstenWidth = 43 * cm; // width of tungsten (grew from 42cm; see fTungstenCornerShiftX/Y)
     // The tungsten grew by +1cm on each axis (42->43cm), but the corner at (-X, -Y) must stay
     // fixed -- i.e. all of the growth is in +X and +Y. A G4Box is always symmetric about its own
     // placement centre, so asymmetric growth is achieved by shifting the placement centre by half
     // of each axis' growth, in the growth direction: +5mm in X, +5mm in Y relative to the nominal
-    // (fScintDetectorOffsetX, 0) centre used for the other offset components in each module.
+    // (fScintDetectorOffsetX, fScintDetectorOffsetY) centre used for the other offset components in
+    // each module.
     G4double fTungstenCornerShiftX = 5.0 * mm;
     G4double fTungstenCornerShiftY = 5.0 * mm;
     G4LogicalVolume* fTungstenPlateLV;
@@ -270,7 +271,15 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     G4LogicalVolume* fScintillatorHorizLV;
     void ConstructScintillatorBarLVs();
 
-    G4int fNumScintBarsPerPanel = 40;
+    // Scintillator bars sit at a fixed pitch; the number of bars across each panel is derived from
+    // that panel's own extent (vertical bars across fScintDetectorWidth, horizontal bars across
+    // fScintDetectorHeight), so a non-square panel gets the right count on each axis instead of
+    // squeezing a shared count into a shorter side. 42cm/10.5mm = 40 bars.
+    G4double fScintBarPitch = 10.5 * mm;
+    G4int NumScintBarsAcross(G4double extent) const {
+      const G4int n = static_cast<G4int>(extent / fScintBarPitch + 0.5);
+      return n > 0 ? n : 1;
+    }
     G4LogicalVolume* fScintillatorVertPanelLV;
     G4LogicalVolume* fScintillatorHorizPanelLV;
     void ConstructScintillatorPanelLVs();
@@ -300,14 +309,13 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     G4double fScintThickness = 5 * mm; // thickness of a single scintillator panel in the scintillator (Fortune) module
     G4int fNumScintPanelsPerLayer = 2; // number of scintillator panels per scint layer: 0=none, 1=vertical only, 2=both (see ConstructScintModuleLV())
     G4double fScintDetectorWidth = 42 * cm; // scintillator panel X-extent: drives horizontal-bar length and vertical-bar pitch/segmentation
-    G4double fScintDetectorHeight = 42 * cm; // scintillator panel Y-extent: drives vertical-bar length and horizontal-bar pitch/segmentation
+    G4double fScintDetectorHeight = 42 * cm; // scintillator panel Y-extent: drives vertical-bar length and the horizontal-bar count
     G4double fScintBarWidth = 10.0 * mm; // vertical bar's narrow (X-segmented) cross-axis width
     G4double fScintBarHeight = 10.0 * mm; // horizontal bar's narrow (Y-segmented) cross-axis width
-    G4double fScintAirGapThickness = 0.5 * mm; // thickness of air gap in scintillator module
     G4double fFortuneModuleLength = 0.0 * mm; // length of each scintillator module, initially set to 0, will be computed based on the specified thicknesses
     G4double fFortuneModuleWidth = 0.0 * mm; // width of each scintillator module, initially set to 0, will be computed based on the specified thicknesses
     G4double fFortuneModuleHeight = 0.0 * mm; // height of each scintillator module, initially set to 0, will be computed based on the specified thickness
-    G4int fNumScintLayersPerModule = 8; // number of scintillator layers per module
+    G4int fNumScintLayersPerModule = 4; // number of W/V/W/H layers per module (was 8 with W/V/gap/H; 4 is the most that fits the 1700 kg detector budget at full height)
     G4LogicalVolume* scintModuleLV;
     void ConstructScintModuleLV();
     

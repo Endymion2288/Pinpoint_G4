@@ -70,7 +70,14 @@ G4bool PixelHitAccumulator::AddHit(G4Step* step)
     return false;
   }
 
-  auto pos = step->GetPreStepPoint()->GetPosition();
+  // Pixel indices must come from the position within the sensor itself, not the world position:
+  // the sensors are not at world (0,0) (the whole detector sits at world Y = fDetectorYOffset,
+  // -12mm), so using the global position put row 0 12mm away from where the geometry tree
+  // (ComputePixelCentersXY) puts it, and silently dropped hits in the bottom 12mm of every sensor.
+  // The pre-step touchable is the sensor (Pinpoint "PixelSensor" or IPT "IPTPixelModule", both
+  // fPixelSensorLV), so its top transform maps world -> sensor-local coordinates.
+  const G4ThreeVector pos = touchable->GetHistory()->GetTopTransform().TransformPoint(
+      preStepPoint->GetPosition());
   G4int colID = static_cast<G4int>(
   (pos.x() + 0.5*fDetWidth) / fPixelWidth
   );

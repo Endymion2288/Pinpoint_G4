@@ -166,8 +166,12 @@ void DetectorConstruction::ConstructScintillatorPanelLVs()
 
   // Vertical bars are segmented in X (over the panel's width) and run the full panel height;
   // horizontal bars are segmented in Y (over the panel's height) and run the full panel width.
-  G4double pitchVert = fScintDetectorWidth / fNumScintBarsPerPanel;
-  G4double pitchHoriz = fScintDetectorHeight / fNumScintBarsPerPanel;
+  const G4int nBarsVert  = NumScintBarsAcross(fScintDetectorWidth);  // vertical bars, across X
+  const G4int nBarsHoriz = NumScintBarsAcross(fScintDetectorHeight); // horizontal bars, across Y
+  G4double pitchVert = fScintDetectorWidth / nBarsVert;
+  G4double pitchHoriz = fScintDetectorHeight / nBarsHoriz;
+  G4cout << "Scintillator panels: " << nBarsVert << " vertical bars (pitch " << pitchVert/mm << " mm), "
+         << nBarsHoriz << " horizontal bars (pitch " << pitchHoriz/mm << " mm)" << G4endl;
 
   // ---- Vertical panel: bars long along Y, arranged side-by-side along X ----
   G4Box* solidVertPanel = new G4Box("VertPanel",
@@ -178,7 +182,7 @@ void DetectorConstruction::ConstructScintillatorPanelLVs()
       0.5*pitchVert, 0.5*fScintDetectorHeight, 0.5*fScintillatorThickness);
   G4LogicalVolume* logicVertSlot = new G4LogicalVolume(solidVertSlot, air, "VertSlotLV");
 
-  new G4PVReplica("VertSlot", logicVertSlot, fScintillatorVertPanelLV, kXAxis, fNumScintBarsPerPanel, pitchVert);
+  new G4PVReplica("VertSlot", logicVertSlot, fScintillatorVertPanelLV, kXAxis, nBarsVert, pitchVert);
   new G4PVPlacement(nullptr, G4ThreeVector(), fScintillatorVertLV, "VertBar",
       logicVertSlot, false, 0, checkOverlaps);
 
@@ -191,7 +195,7 @@ void DetectorConstruction::ConstructScintillatorPanelLVs()
       0.5*fScintDetectorWidth, 0.5*pitchHoriz, 0.5*fScintillatorThickness);
   G4LogicalVolume* logicHorizSlot = new G4LogicalVolume(solidHorizSlot, air, "HorizSlotLV");
 
-  new G4PVReplica("HorizSlot", logicHorizSlot, fScintillatorHorizPanelLV, kYAxis, fNumScintBarsPerPanel, pitchHoriz);
+  new G4PVReplica("HorizSlot", logicHorizSlot, fScintillatorHorizPanelLV, kYAxis, nBarsHoriz, pitchHoriz);
   new G4PVPlacement(nullptr, G4ThreeVector(), fScintillatorHorizLV, "HorizBar",
       logicHorizSlot, false, 0, checkOverlaps);
 
@@ -219,8 +223,12 @@ void DetectorConstruction::ConstructPixelModuleLV()
   const G4double transverseMargin = 1.0 * cm; // extra clearance beyond the minimum required, matching the Fortune module
 
   const G4double alWallCenterX = fScintDetectorOffsetX; // wall centred on the same axis as the tungsten/scintillator planes
+  // Y: the wall, scintillator and cooling plate are all centred at fScintDetectorOffsetY (set via
+  // macro, currently 0), and the tungsten sits fTungstenCornerShiftY above that to keep the shared
+  // (-X, -Y) corner.
+  const G4double stackCenterY = fScintDetectorOffsetY;
   const G4double tungstenCenterX = fScintDetectorOffsetX + fTungstenCornerShiftX;
-  const G4double tungstenCenterY = fTungstenCornerShiftY;
+  const G4double tungstenCenterY = fScintDetectorOffsetY + fTungstenCornerShiftY;
 
   // Every offset component must fit inside the module's own G4Box bounds, which is symmetric
   // about local (0,0) -- otherwise it protrudes through the box and Geant4's overlap checker
@@ -235,10 +243,10 @@ void DetectorConstruction::ConstructPixelModuleLV()
   });
   G4double requiredHalfHeight = std::max({
     0.5 * fPixelSensorHeight,
-    0.5 * fAlWallHeight,
+    std::fabs(stackCenterY)    + 0.5 * fAlWallHeight,
     std::fabs(tungstenCenterY) + 0.5 * fTungstenHeight,
-    0.5 * fScintDetectorHeight,
-    0.5 * fAlCoolingPlateHeight
+    std::fabs(stackCenterY)    + 0.5 * fScintDetectorHeight,
+    std::fabs(stackCenterY)    + 0.5 * fAlCoolingPlateHeight
   });
 
   G4double moduleWidth = 2.0 * requiredHalfWidth + transverseMargin; // Width of the module, widened to contain the offset components
@@ -281,30 +289,32 @@ void DetectorConstruction::ConstructPixelModuleLV()
 
   // Place the components inside the pixel module
   G4double zPosition = -0.5 * moduleThickness; // Start from the back of the module
-  new G4PVPlacement(nullptr, G4ThreeVector(alWallCenterX, 0, zPosition + 0.5 * fAlWallThickness), fAlWallLV, "AlWall_Back", pixelModuleLV, false, 0, fCheckOverlaps);
+  new G4PVPlacement(nullptr, G4ThreeVector(alWallCenterX, stackCenterY, zPosition + 0.5 * fAlWallThickness), fAlWallLV, "AlWall_Back", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fAlWallThickness  + fPixelAirGapThickness;
   new G4PVPlacement(nullptr, G4ThreeVector(0, 0, zPosition + 0.5 * fPixelSensorThickness), fPixelSensorLV, "PixelSensor", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fPixelSensorThickness;
-  new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, 0, zPosition + 0.5 * fAlCoolingPlateThickness), fAlCoolingPlateLV, "AlCoolingPlate", pixelModuleLV, false, 0, fCheckOverlaps);
+  new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, stackCenterY, zPosition + 0.5 * fAlCoolingPlateThickness), fAlCoolingPlateLV, "AlCoolingPlate", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fAlCoolingPlateThickness;
   new G4PVPlacement(nullptr, G4ThreeVector(tungstenCenterX, tungstenCenterY, zPosition + 0.5 * fTungstenPlateThickness), fTungstenPlateLV, "TungstenPlate", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fTungstenPlateThickness;
-  new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, 0, zPosition + 0.5 * fScintillatorThickness), fScintillatorVertPanelLV, "Scintillator", pixelModuleLV, false, 0, fCheckOverlaps);
+  new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, stackCenterY, zPosition + 0.5 * fScintillatorThickness), fScintillatorVertPanelLV, "Scintillator", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fScintillatorThickness;
   new G4PVPlacement(nullptr, G4ThreeVector(tungstenCenterX, tungstenCenterY, zPosition + 0.5 * fTungstenPlateThickness), fTungstenPlateLV, "TungstenPlate_Front", pixelModuleLV, false, 0, fCheckOverlaps);
   zPosition += fTungstenPlateThickness;
-  new G4PVPlacement(nullptr, G4ThreeVector(alWallCenterX, 0, zPosition + 0.5 * fAlWallThickness), fAlWallLV, "AlWall_Front", pixelModuleLV, false, 0, fCheckOverlaps);
+  new G4PVPlacement(nullptr, G4ThreeVector(alWallCenterX, stackCenterY, zPosition + 0.5 * fAlWallThickness), fAlWallLV, "AlWall_Front", pixelModuleLV, false, 0, fCheckOverlaps);
 }
 
 void DetectorConstruction::ConstructScintModuleLV()
 {
   // This is a module of fNumScintLayersPerModule repeated units of: a tungsten plate, a vertical
-  // scintillator bar plane, an air gap, then a horizontal scintillator bar plane. Fortune modules
-  // have NO aluminum walls (removed): the module is a bare stack of tungsten/scintillator layers,
-  // unlike the Pinpoint (pixel) module, which still has aluminum walls front and back.
+  // scintillator bar plane, a second tungsten plate, then a horizontal scintillator bar plane (no
+  // air gap -- the second tungsten plate took its place). Both tungsten plates are the same shared
+  // fTungstenPlateLV, fTungstenPlateThickness thick. Fortune modules have NO aluminum walls
+  // (removed): the module is a bare stack of tungsten/scintillator layers, unlike the Pinpoint
+  // (pixel) module, which still has aluminum walls front and back.
   // The tungsten and scintillator bars are NOT centred. They are offset by fScintDetectorOffsetX in
-  // the x-direction due to trench dimensions (85mm, set via macro). The tungsten is additionally
-  // offset in Y by fTungstenCornerShiftY, to preserve its (-Y, +X) corner as it grew from 42 to 43cm.
+  // the x-direction due to trench dimensions (set via macro). The tungsten is additionally offset in
+  // X and Y by fTungstenCornerShiftX/Y, to preserve its (-X, -Y) corner as it grew from 42 to 43cm.
   // Because the scintillator panels and tungsten plates are offset, the module must be wide/tall
   // enough to fully contain them -- otherwise they protrude through the module's own G4Box bounds
   // and Geant4's overlap checker (fCheckOverlaps) fatally flags a containment violation at
@@ -312,7 +322,7 @@ void DetectorConstruction::ConstructScintModuleLV()
   const G4double transverseMargin = 1.0 * cm; // extra clearance beyond the minimum required
 
   const G4double tungstenCenterX = fScintDetectorOffsetX + fTungstenCornerShiftX;
-  const G4double tungstenCenterY = fTungstenCornerShiftY;
+  const G4double tungstenCenterY = fScintDetectorOffsetY + fTungstenCornerShiftY; // same Y offset as the panels (see ConstructPixelModuleLV())
 
   G4double requiredHalfWidth = std::max(
     std::fabs(tungstenCenterX)       + 0.5 * fTungstenWidth,
@@ -325,7 +335,7 @@ void DetectorConstruction::ConstructScintModuleLV()
 
   G4double moduleWidth = 2.0 * requiredHalfWidth + transverseMargin; // Width of the module, widened to contain the offset panels
   G4double moduleHeight = 2.0 * requiredHalfHeight + transverseMargin; // Height of the module, widened to contain the offset panels
-  G4double moduleThickness = fNumScintLayersPerModule * (fScintThickness + fScintAirGapThickness + fScintThickness + fTungstenPlateThickness); // no aluminum walls in the Fortune module
+  G4double moduleThickness = fNumScintLayersPerModule * (fTungstenPlateThickness + fScintThickness + fTungstenPlateThickness + fScintThickness); // per layer: W, V, W, H; no aluminum walls in the Fortune module
 
   fFortuneModuleLength = moduleThickness; // Store the total length of the scintillator module for later use
   fFortuneModuleWidth = moduleWidth; // Store the total width of the scintillator module for later use
@@ -336,7 +346,7 @@ void DetectorConstruction::ConstructScintModuleLV()
   G4cout << "Scintillator module components:" << G4endl;
   G4cout << "  - Scintillator thickness: " << fScintThickness/mm << " mm" << G4endl;
   G4cout << "  - Tungsten plate thickness: " << fTungstenPlateThickness/mm << " mm" << G4endl;
-  G4cout << "  - Air gap thickness: " << fScintAirGapThickness/mm << " mm" << G4endl;
+  G4cout << "  - Tungsten plates per layer: 2 (one before each scintillator panel)" << G4endl;
   G4cout << "  - Number of scintillator layers: " << fNumScintLayersPerModule << G4endl;
 
 
@@ -354,16 +364,18 @@ void DetectorConstruction::ConstructScintModuleLV()
   // skipped panel just leaves its slot as air rather than shifting anything else -- this keeps
   // ScintSD.cc's panelID/layerID lookup tables (bug #5) exactly as they are; a hit simply never
   // occurs for a panel that was never placed.
-  // Per-layer order is Tungsten, Vertical bars, air gap, Horizontal bars.
+  // Per-layer order is Tungsten, Vertical bars, Tungsten ("TungstenPlate_Mid"), Horizontal bars.
   for (G4int i = 0; i < fNumScintLayersPerModule; ++i) {
     new G4PVPlacement(nullptr, G4ThreeVector(tungstenCenterX, tungstenCenterY, zPosition + 0.5 * fTungstenPlateThickness), fTungstenPlateLV, "TungstenPlate", scintModuleLV, false, i, fCheckOverlaps);
     zPosition += fTungstenPlateThickness;
     if (fNumScintPanelsPerLayer >= 1) {
-      new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, 0, zPosition + 0.5 * fScintThickness), fScintillatorVertPanelLV, "Scintillator_Vertical", scintModuleLV, false, i, fCheckOverlaps);
+      new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, fScintDetectorOffsetY, zPosition + 0.5 * fScintThickness), fScintillatorVertPanelLV, "Scintillator_Vertical", scintModuleLV, false, i, fCheckOverlaps);
     }
-    zPosition += fScintThickness + fScintAirGapThickness;
+    zPosition += fScintThickness;
+    new G4PVPlacement(nullptr, G4ThreeVector(tungstenCenterX, tungstenCenterY, zPosition + 0.5 * fTungstenPlateThickness), fTungstenPlateLV, "TungstenPlate_Mid", scintModuleLV, false, i, fCheckOverlaps);
+    zPosition += fTungstenPlateThickness;
     if (fNumScintPanelsPerLayer >= 2) {
-      new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, 0, zPosition + 0.5 * fScintThickness), fScintillatorHorizPanelLV, "Scintillator_Horizontal", scintModuleLV, false, i, fCheckOverlaps);
+      new G4PVPlacement(nullptr, G4ThreeVector(fScintDetectorOffsetX, fScintDetectorOffsetY, zPosition + 0.5 * fScintThickness), fScintillatorHorizPanelLV, "Scintillator_Horizontal", scintModuleLV, false, i, fCheckOverlaps);
     }
     zPosition += fScintThickness;
   }
@@ -717,7 +729,12 @@ void DetectorConstruction::ComputeSiliconZPositions()
       // panelID = base + groupCopy*2 + (isHorizontal?1:0) indexing -- that's about which entry
       // lands first in fScintZPositions, not about which one is physically first in Z.
       fScintZPositions.push_back(blockFrontZ + local + 0.5 * fScintThickness); // vertical
-      local += fScintThickness + fScintAirGapThickness;
+      local += fScintThickness;
+      // Second ("TungstenPlate_Mid") tungsten plate between the two panels -- must be registered
+      // here too, since GFaserGenerator samples neutrino vertices only from fTungstenZPositions.
+      fTungstenZPositions.push_back(blockFrontZ + local + 0.5 * fTungstenPlateThickness);
+      fTungstenThicknesses.push_back(fTungstenPlateThickness);
+      local += fTungstenPlateThickness;
       fScintZPositions.push_back(blockFrontZ + local + 0.5 * fScintThickness); // horizontal
       local += fScintThickness;
     }
@@ -784,24 +801,26 @@ void DetectorConstruction::ComputePixelCentersXY()
 
 void DetectorConstruction::ComputeScintCentersXY()
 {
-  // Panels are segmented into fNumScintBarsPerPanel bars per axis (see
-  // ConstructScintillatorPanelLVs()). fScintDetectorWidth/Height now drive the real built
+  // Panels are segmented into NumScintBarsAcross(extent) bars on each axis, at fScintBarPitch (see
+  // ConstructScintillatorPanelLVs()) -- must use the same counts as the construction. fScintDetectorWidth/Height now drive the real built
   // geometry (panel X/Y extent), so the pitch on each axis is derived from the matching extent.
 
   // Vertical bars are segmented in X (bar runs full panel height, over the panel's width)
-  const G4double pitchVert = fScintDetectorWidth / fNumScintBarsPerPanel;
+  const G4int nBarsVert = NumScintBarsAcross(fScintDetectorWidth);
+  const G4double pitchVert = fScintDetectorWidth / nBarsVert;
   fScintBarCenterX.clear();
-  fScintBarCenterX.reserve(fNumScintBarsPerPanel);
+  fScintBarCenterX.reserve(nBarsVert);
   const G4double xMin = -0.5 * fScintDetectorWidth + fScintDetectorOffsetX;
-  for (G4int i = 0; i < fNumScintBarsPerPanel; ++i)
+  for (G4int i = 0; i < nBarsVert; ++i)
     fScintBarCenterX.push_back(xMin + (i + 0.5) * pitchVert);
 
   // Horizontal bars are segmented in Y (bar runs full panel width, over the panel's height)
-  const G4double pitchHoriz = fScintDetectorHeight / fNumScintBarsPerPanel;
+  const G4int nBarsHoriz = NumScintBarsAcross(fScintDetectorHeight);
+  const G4double pitchHoriz = fScintDetectorHeight / nBarsHoriz;
   fScintBarCenterY.clear();
-  fScintBarCenterY.reserve(fNumScintBarsPerPanel);
+  fScintBarCenterY.reserve(nBarsHoriz);
   const G4double yMin = -0.5 * fScintDetectorHeight + fScintDetectorOffsetY + fDetectorYOffset;
-  for (G4int j = 0; j < fNumScintBarsPerPanel; ++j)
+  for (G4int j = 0; j < nBarsHoriz; ++j)
     fScintBarCenterY.push_back(yMin + (j + 0.5) * pitchHoriz);
 
   G4cout << "Computed scint bar centers: "

@@ -20,10 +20,10 @@
 
 # Fortune Geometry
 /det/setNumFortuneBlocks 7
-/det/setNumScintLayers 8
+/det/setNumScintLayers 6   # W/V/W/H layers per block; 4 is the most that keeps the detector under 1700 kg (2000 kg crane - 300 kg support), 6 will fit though 
 
 # Scintillator configuration
-/det/setScintDetectorOffsetX -85.0 mm 
+/det/setScintDetectorOffsetX 77.0 mm   # stack -X edge (offset - 21 cm) flush with the pixel sensor -X edge (-13.3 cm); pixels stay centred at (0,0)
 /det/setScintDetectorOffsetY 0.0 mm 
 
 /det/setNumScintPanelsPerLayer 2
