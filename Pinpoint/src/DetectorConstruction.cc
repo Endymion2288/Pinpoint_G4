@@ -23,8 +23,11 @@
 #include "G4LogicalSkinSurface.hh"
 #include "G4PhysicalVolumeStore.hh"
 #include "G4LogicalVolumeStore.hh"
+#include "G4Material.hh"
+#include "G4Navigator.hh"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iomanip>
 
 G4ThreadLocal MagneticField* DetectorConstruction::fMagneticField = nullptr;
@@ -76,13 +79,21 @@ void ConstructFR4() {
 
 void DetectorConstruction::DefineMaterial()
 {
-  //Scintillator Material and Properties
   G4NistManager* nist = G4NistManager::Instance();
   scintillator = nist->FindOrBuildMaterial("G4_PLASTIC_SC_VINYLTOLUENE");
-	scintillator->GetIonisation()->SetBirksConstant(0.126 * mm / MeV);
-  ConstructFR4(); 
-}
+  scintillator->GetIonisation()->SetBirksConstant(0.126 * mm / MeV);
 
+  if (!G4Material::GetMaterial("FR4", false)) {
+    ConstructFR4();
+  }
+  if (!G4Material::GetMaterial("Sm2Co17", false)) {
+    G4Element* elSm = nist->FindOrBuildElement("Sm");
+    G4Element* elCo = nist->FindOrBuildElement("Co");
+    auto* sm2co17 = new G4Material("Sm2Co17", 8.4 * g / cm3, 2);
+    sm2co17->AddElement(elSm, 2);
+    sm2co17->AddElement(elCo, 17);
+  }
+}
 
 void DetectorConstruction::ConstructWorldLV()
 {
@@ -97,6 +108,14 @@ void DetectorConstruction::ConstructTungstenPlateLV()
 {
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* tungstenMaterial = nist->FindOrBuildMaterial("G4_W");
+  if (const char* scaleEnv = std::getenv("PINPOINT_W_DENSITY_SCALE")) {
+    const double scale = std::atof(scaleEnv);
+    if (scale > 0.0 && std::fabs(scale - 1.0) > 1e-9) {
+      tungstenMaterial = new G4Material(
+          "Pinpoint_W_Scaled", tungstenMaterial->GetDensity() * scale, tungstenMaterial);
+      G4cout << "Applied tungsten density scale = " << scale << G4endl;
+    }
+  }
   G4Box* tungstenS = new G4Box("TungstenPlate", 0.5 * fTungstenWidth, 0.5 * fTungstenHeight, 0.5 * fTungstenPlateThickness);
   fTungstenPlateLV = new G4LogicalVolume(tungstenS, tungstenMaterial, "TungstenPlateLV");
   fTungstenPlateLV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5))); // Dark Gray color for tungsten
@@ -406,6 +425,7 @@ void DetectorConstruction::ConstructIPTPixelBlockLV()
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
   G4bool fCheckOverlaps = true;
+  DefineMaterial();
   //cleaning scintillator logical volume container
   scintLVs.clear();
 
@@ -486,33 +506,35 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
   }
 
   if (fEnableFaserSpectrometer) {
-    // FASER spectrometer magnets:
-    // solid cylinders (0 to outerRadius) and air-filled bore (0 to innerRadius)
-    // G4Material* sm2co17 = G4Material::GetMaterial("Sm2Co17");
-
-    // auto longMagnetS  = new G4Tubs("Magnet0",   fInnerRadius, fOuterRadius, 0.5 * fLongMagnetLength,  0., 2*M_PI);
-    // auto shortMagnetS = new G4Tubs("Magnet12",  fInnerRadius, fOuterRadius, 0.5 * fShortMagnetLength, 0., 2*M_PI);
+    // Bore field regions and concentric Sm2Co17 Halbach permanent magnet shells
+    // Shift in Y so the bottom edge (-fInnerRadius from centre) aligns with the pixel detector
+    // bottom at world Y = -0.5*fPixelSensorHeight + fDetectorYOffset.
+    G4double fieldYOffset = -0.5 * fPixelSensorHeight + fInnerRadius + fDetectorYOffset;
 
     auto longFieldS  = new G4Tubs("FieldRegion0",  0., fInnerRadius, 0.5 * fLongMagnetLength,  0., 2*M_PI);
     auto shortFieldS = new G4Tubs("FieldRegion12", 0., fInnerRadius, 0.5 * fShortMagnetLength, 0., 2*M_PI);
 
-    // Magnet shells placed directly in world (hollow, r = fInnerRadius..fOuterRadius)
-    // auto magnet0LV = new G4LogicalVolume(longMagnetS, sm2co17, "Magnet0");
-    // new G4PVPlacement(nullptr, G4ThreeVector(0., 0., fMagnet0Position), magnet0LV, "Magnet0", worldLV, false, 0, fCheckOverlaps);
-    // magnet0LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
+    const char* disableShells = std::getenv("PINPOINT_DISABLE_MAGNET_SHELLS");
+    const bool buildShells = (!disableShells || std::string(disableShells) != "1");
+    G4Material* sm2co17 = G4Material::GetMaterial("Sm2Co17", false);
+    if (buildShells && sm2co17) {
+      const G4double shellInnerRadius = fInnerRadius + 10.0 * um;
+      auto longMagnetS  = new G4Tubs("Magnet0",  shellInnerRadius, fOuterRadius, 0.5 * fLongMagnetLength,  0., 2*M_PI);
+      auto shortMagnetS = new G4Tubs("Magnet12", shellInnerRadius, fOuterRadius, 0.5 * fShortMagnetLength, 0., 2*M_PI);
 
-    // auto magnet1LV = new G4LogicalVolume(shortMagnetS, sm2co17, "Magnet1");
-    // new G4PVPlacement(nullptr, G4ThreeVector(0., 0., fMagnet1Position), magnet1LV, "Magnet1", worldLV, false, 1, fCheckOverlaps);
-    // magnet1LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
+      auto magnet0LV = new G4LogicalVolume(longMagnetS, sm2co17, "Magnet0");
+      new G4PVPlacement(nullptr, G4ThreeVector(0., fieldYOffset, fMagnet0Position), magnet0LV, "Magnet0", fWorldLV, false, 0, fCheckOverlaps);
+      magnet0LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
 
-    // auto magnet2LV = new G4LogicalVolume(shortMagnetS, sm2co17, "Magnet2");
-    // new G4PVPlacement(nullptr, G4ThreeVector(0., 0., fMagnet2Position), magnet2LV, "Magnet2", worldLV, false, 2, fCheckOverlaps);
-    // magnet2LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
+      auto magnet1LV = new G4LogicalVolume(shortMagnetS, sm2co17, "Magnet1");
+      new G4PVPlacement(nullptr, G4ThreeVector(0., fieldYOffset, fMagnet1Position), magnet1LV, "Magnet1", fWorldLV, false, 1, fCheckOverlaps);
+      magnet1LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
 
-    // Bore field regions placed directly in world (r = 0..fInnerRadius), siblings of the shells
-    // Shift in Y so the bottom edge (-fInnerRadius from centre) aligns with the pixel detector
-    // bottom at world Y = -0.5*fPixelSensorHeight.
-    G4double fieldYOffset = -0.5 * fPixelSensorHeight + fInnerRadius + fDetectorYOffset;
+      auto magnet2LV = new G4LogicalVolume(shortMagnetS, sm2co17, "Magnet2");
+      new G4PVPlacement(nullptr, G4ThreeVector(0., fieldYOffset, fMagnet2Position), magnet2LV, "Magnet2", fWorldLV, false, 2, fCheckOverlaps);
+      magnet2LV->SetVisAttributes(G4VisAttributes(G4Colour(0.5, 0.5, 0.5, 0.5)));
+    }
+
     auto fieldRegion0LV = new G4LogicalVolume(longFieldS, worldMaterial, "FieldRegion0");
     new G4PVPlacement(nullptr, G4ThreeVector(0., fieldYOffset, fMagnet0Position), fieldRegion0LV, "FieldRegion0", fWorldLV, false, 0, fCheckOverlaps);
     fieldRegion0LV->SetVisAttributes(G4VisAttributes::GetInvisible());
@@ -559,11 +581,15 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
     tracker3LV->SetVisAttributes(G4VisAttributes(G4Colour(0.0, 1.0, 0.0, 0.7))); // Green, semi-transparent
   }
 
-  // Always overwrite the GDML file
-  if (std::ifstream(fWriteFile).good()) {
-    std::remove(fWriteFile.c_str());
+  fWorldPV = worldPV;
+
+  const char* skipGdml = std::getenv("PINPOINT_SKIP_GDML");
+  if (!skipGdml || std::string(skipGdml) != "1") {
+    if (std::ifstream(fWriteFile).good()) {
+      std::remove(fWriteFile.c_str());
+    }
+    fParser.Write(fWriteFile, worldPV);
   }
-  fParser.Write(fWriteFile, worldPV);
 
   return worldPV;
 }
@@ -669,110 +695,248 @@ void DetectorConstruction::ComputeSiliconZPositions()
   fScintPanelIDBaseForFortuneBlock.clear();
   fScintLayerIDForFortuneBlock.clear();
 
-  // Mirror the exact placement sequence built in Construct(): nPinpointLayers Pinpoint
-  // blocks, then nFortuneLayers Fortune blocks (each, except the last, followed by one
-  // intermediate Pinpoint block), then fNIPTLayers trailing IPT layers.
-  // Positions are in WORLD coordinates -- i.e. they include the same
-  // fVetoNuPosition + 0.5*detectorLength offset Construct() uses when placing "Detector" --
-  // because GFaserGenerator builds primary vertices directly from these vectors.
-  const G4double detectorLength = nPinpointLayers * fPinpointBlockLength
-                                 + nFortuneLayers * fFortuneModuleLength
-                                 + nIntermidiatePixelLayers * fPinpointBlockLength;
-  const G4double worldOffset = fVetoNuPosition + 0.5 * detectorLength;
+  if (!fWorldPV || !fWorldLV) {
+    G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom001", FatalException,
+                "World physical/logical volume is null when computing Z positions.");
+    return;
+  }
 
-  // Offsets of sub-components from the front face of a Pinpoint (pixel) module,
-  // mirroring ConstructPixelModuleLV()'s internal zPosition accumulation.
-  const G4double pinScintOffset        = fAlWallThickness + 0.5 * fScintillatorThickness;
-  const G4double pinTungstenBackOffset = fAlWallThickness + fScintillatorThickness + 0.5 * fTungstenPlateThickness;
-  const G4double pinSiliconOffset      = fAlWallThickness + fScintillatorThickness + fTungstenPlateThickness
-                                        + fPixelAirGapThickness + 0.5 * fPixelSensorThickness;
-  const G4double pinTungstenFrontOffset = pinSiliconOffset + 0.5 * fPixelSensorThickness
-                                         + fAlCoolingPlateThickness + 0.5 * fTungstenPlateThickness;
+  // Derive ALL exported Z positions directly from the placed G4PVPlacement translation vectors
+  // inside fWorldLV -> Detector -> {PinpointBlock, FortuneBlock} and fWorldLV -> IPTPixelLayer.
+  // This guarantees zero drift between Geant4 physical tracking volumes, GFaserGenerator tungsten
+  // vertex sampling, ScintSD/PixelSD lookup indices, and the exported ROOT geometry tree.
+  G4VPhysicalVolume* detectorPV = nullptr;
+  std::vector<std::pair<G4int, G4VPhysicalVolume*>> iptPVs;
 
-  G4double cursor = -0.5 * detectorLength; // local z within DetectorLV, same convention as Construct()
+  const std::size_t nWorldDaughters = fWorldLV->GetNoDaughters();
+  for (std::size_t i = 0; i < nWorldDaughters; ++i) {
+    G4VPhysicalVolume* pv = fWorldLV->GetDaughter(i);
+    if (pv->GetName() == "Detector") {
+      detectorPV = pv;
+    } else if (pv->GetName() == "IPTPixelLayer") {
+      iptPVs.emplace_back(pv->GetCopyNo(), pv);
+    }
+  }
 
-  // scintModuleIndex assigns each scintillator-bearing module (initial Pinpoint block, Fortune
-  // block, or intermediate Pinpoint block) a single sequential layerID in true physical placement
-  // order -- this is the same order ScintSD sees blocks in along the beam, and is what
-  // fScintLayerIDForPinpointBlock/fScintLayerIDForFortuneBlock below get filled with.
+  if (!detectorPV) {
+    G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom002", FatalException,
+                "Detector physical volume not found inside WorldLV.");
+    return;
+  }
+  std::sort(iptPVs.begin(), iptPVs.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; });
+
+  const G4double detWorldZ = detectorPV->GetTranslation().z();
+  G4LogicalVolume* detLV = detectorPV->GetLogicalVolume();
   G4int scintModuleIndex = 0;
 
-  for (G4int i = 0; i < nPinpointLayers; ++i) {
-    const G4double blockFrontZ = worldOffset + cursor;
-    // PinpointBlock copy number for this (initial) block is i (see Construct()) -- pushing here,
-    // in strictly increasing copy-number order, keeps these lookup vectors indexable directly by
-    // copy number, same as fScintZPositions below.
-    fScintPanelIDForPinpointBlock.push_back(static_cast<G4int>(fScintZPositions.size()));
-    fScintLayerIDForPinpointBlock.push_back(scintModuleIndex++);
-    fScintZPositions.push_back(blockFrontZ + pinScintOffset);
-    fTungstenZPositions.push_back(blockFrontZ + pinTungstenBackOffset);
-    fTungstenThicknesses.push_back(fTungstenPlateThickness);
-    fSiliconZPositions.push_back(blockFrontZ + pinSiliconOffset);
-    fTungstenZPositions.push_back(blockFrontZ + pinTungstenFrontOffset);
-    fTungstenThicknesses.push_back(fTungstenPlateThickness);
-    fLayerIsPixel.push_back(true);
-    cursor += fPinpointBlockLength;
-  }
+  const std::size_t nBlocks = detLV->GetNoDaughters();
+  for (std::size_t b = 0; b < nBlocks; ++b) {
+    G4VPhysicalVolume* blockPV = detLV->GetDaughter(b);
+    const G4double blockCenterWorldZ = detWorldZ + blockPV->GetTranslation().z();
+    G4LogicalVolume* blockLV = blockPV->GetLogicalVolume();
+    const std::size_t nSub = blockLV->GetNoDaughters();
 
-  for (G4int i = 0; i < nFortuneLayers; ++i) {
-    // Fortune (scint) module: mirror ConstructScintModuleLV()'s internal loop.
-    // FortuneBlock copy number for this block is i (see Construct()).
-    fScintPanelIDBaseForFortuneBlock.push_back(static_cast<G4int>(fScintZPositions.size()));
-    fScintLayerIDForFortuneBlock.push_back(scintModuleIndex++);
-    const G4double blockFrontZ = worldOffset + cursor;
-    G4double local = 0; // no aluminum wall in the Fortune module
-    for (G4int j = 0; j < fNumScintLayersPerModule; ++j) {
-      fTungstenZPositions.push_back(blockFrontZ + local + 0.5 * fTungstenPlateThickness);
-      fTungstenThicknesses.push_back(fTungstenPlateThickness);
-      local += fTungstenPlateThickness;
-      // Push order here (vertical, then horizontal) must stay in sync with ScintSD.cc's
-      // panelID = base + groupCopy*2 + (isHorizontal?1:0) indexing -- that's about which entry
-      // lands first in fScintZPositions, not about which one is physically first in Z.
-      fScintZPositions.push_back(blockFrontZ + local + 0.5 * fScintThickness); // vertical
-      local += fScintThickness;
-      // Second ("TungstenPlate_Mid") tungsten plate between the two panels -- must be registered
-      // here too, since GFaserGenerator samples neutrino vertices only from fTungstenZPositions.
-      fTungstenZPositions.push_back(blockFrontZ + local + 0.5 * fTungstenPlateThickness);
-      fTungstenThicknesses.push_back(fTungstenPlateThickness);
-      local += fTungstenPlateThickness;
-      fScintZPositions.push_back(blockFrontZ + local + 0.5 * fScintThickness); // horizontal
-      local += fScintThickness;
-    }
-    fLayerIsPixel.push_back(false);
-    cursor += fFortuneModuleLength;
-
-    if (i < nIntermidiatePixelLayers) {
-      const G4double ppBlockFrontZ = worldOffset + cursor;
-      // Intermediate PinpointBlock copy number is nPinpointLayers + i (see Construct()), i.e.
-      // strictly increasing across successive intermediate blocks -- push_back keeps this vector
-      // indexable directly by copy number, same as the initial blocks above.
+    if (blockPV->GetName() == "PinpointBlock") {
+      const G4int expectedCopy = static_cast<G4int>(fScintPanelIDForPinpointBlock.size());
+      if (blockPV->GetCopyNo() != expectedCopy) {
+        G4ExceptionDescription msg;
+        msg << "PinpointBlock copyNo " << blockPV->GetCopyNo() << " != expected " << expectedCopy;
+        G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom003", FatalException, msg);
+      }
       fScintPanelIDForPinpointBlock.push_back(static_cast<G4int>(fScintZPositions.size()));
       fScintLayerIDForPinpointBlock.push_back(scintModuleIndex++);
-      fScintZPositions.push_back(ppBlockFrontZ + pinScintOffset);
-      fTungstenZPositions.push_back(ppBlockFrontZ + pinTungstenBackOffset);
-      fTungstenThicknesses.push_back(fTungstenPlateThickness);
-      fSiliconZPositions.push_back(ppBlockFrontZ + pinSiliconOffset);
-      fTungstenZPositions.push_back(ppBlockFrontZ + pinTungstenFrontOffset);
-      fTungstenThicknesses.push_back(fTungstenPlateThickness);
+
+      bool foundSilicon = false;
+      bool foundScint = false;
+      G4int foundTungsten = 0;
+      for (std::size_t c = 0; c < nSub; ++c) {
+        G4VPhysicalVolume* subPV = blockLV->GetDaughter(c);
+        G4LogicalVolume* subLV = subPV->GetLogicalVolume();
+        const G4double subWorldZ = blockCenterWorldZ + subPV->GetTranslation().z();
+        if (subLV == fPixelSensorLV) {
+          fSiliconZPositions.push_back(subWorldZ);
+          foundSilicon = true;
+        } else if (subLV == fTungstenPlateLV) {
+          const auto* box = dynamic_cast<const G4Box*>(subLV->GetSolid());
+          const G4double thick = box ? (2.0 * box->GetZHalfLength()) : fTungstenPlateThickness;
+          fTungstenZPositions.push_back(subWorldZ);
+          fTungstenThicknesses.push_back(thick);
+          ++foundTungsten;
+        } else if (subLV == fScintillatorVertPanelLV || subLV == fScintillatorHorizPanelLV) {
+          fScintZPositions.push_back(subWorldZ);
+          foundScint = true;
+        }
+      }
+      if (!foundSilicon || !foundScint || foundTungsten != 2) {
+        G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom004", FatalException,
+                    "PinpointBlock missing expected PixelSensor, Scintillator, or 2 TungstenPlates.");
+      }
       fLayerIsPixel.push_back(true);
-      cursor += fPinpointBlockLength;
+    } else if (blockPV->GetName() == "FortuneBlock") {
+      const G4int expectedCopy = static_cast<G4int>(fScintPanelIDBaseForFortuneBlock.size());
+      if (blockPV->GetCopyNo() != expectedCopy) {
+        G4ExceptionDescription msg;
+        msg << "FortuneBlock copyNo " << blockPV->GetCopyNo() << " != expected " << expectedCopy;
+        G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom005", FatalException, msg);
+      }
+      fScintPanelIDBaseForFortuneBlock.push_back(static_cast<G4int>(fScintZPositions.size()));
+      fScintLayerIDForFortuneBlock.push_back(scintModuleIndex++);
+
+      // Map placed subvolumes per group copy j = 0 .. fNumScintLayersPerModule - 1
+      for (G4int j = 0; j < fNumScintLayersPerModule; ++j) {
+        G4VPhysicalVolume* wBackPV = nullptr;
+        G4VPhysicalVolume* vScintPV = nullptr;
+        G4VPhysicalVolume* wMidPV = nullptr;
+        G4VPhysicalVolume* hScintPV = nullptr;
+        for (std::size_t c = 0; c < nSub; ++c) {
+          G4VPhysicalVolume* subPV = blockLV->GetDaughter(c);
+          if (subPV->GetCopyNo() != j) continue;
+          const G4String& nm = subPV->GetName();
+          if (nm == "TungstenPlate") wBackPV = subPV;
+          else if (nm == "Scintillator_Vertical") vScintPV = subPV;
+          else if (nm == "TungstenPlate_Mid") wMidPV = subPV;
+          else if (nm == "Scintillator_Horizontal") hScintPV = subPV;
+        }
+        if (!wBackPV || !wMidPV) {
+          G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom006", FatalException,
+                      "FortuneBlock missing placed TungstenPlate or TungstenPlate_Mid.");
+        }
+        const G4double zW1 = blockCenterWorldZ + wBackPV->GetTranslation().z();
+        const G4double zW2 = blockCenterWorldZ + wMidPV->GetTranslation().z();
+        const auto* wBox = dynamic_cast<const G4Box*>(fTungstenPlateLV->GetSolid());
+        const G4double wThick = wBox ? (2.0 * wBox->GetZHalfLength()) : fTungstenPlateThickness;
+
+        fTungstenZPositions.push_back(zW1);
+        fTungstenThicknesses.push_back(wThick);
+
+        // If fNumScintPanelsPerLayer < 1, preserve unplaced slot Z for ScintSD panelID stride
+        const G4double zV = vScintPV
+            ? (blockCenterWorldZ + vScintPV->GetTranslation().z())
+            : (zW1 + 0.5 * wThick + 0.5 * fScintThickness);
+        fScintZPositions.push_back(zV);
+
+        fTungstenZPositions.push_back(zW2);
+        fTungstenThicknesses.push_back(wThick);
+
+        const G4double zH = hScintPV
+            ? (blockCenterWorldZ + hScintPV->GetTranslation().z())
+            : (zW2 + 0.5 * wThick + 0.5 * fScintThickness);
+        fScintZPositions.push_back(zH);
+      }
+      fLayerIsPixel.push_back(false);
     }
   }
 
-  // Trailing IPT layers: placed directly in the world right after the detector volume
-  // (see Construct()); each is a single silicon sensor centred in its own
-  // fIPTPixelBlockThickness-thick block, so no further sub-offset is needed.
-  G4double iptZ = fVetoNuPosition + detectorLength + fFortuneToIPTClearance + 0.5 * fIPTPixelBlockThickness;
-  for (G4int i = 0; i < fNIPTLayers; ++i) {
-    fSiliconZPositions.push_back(iptZ);
+  // Trailing IPT pixel layers placed directly in fWorldLV
+  for (std::size_t idx = 0; idx < iptPVs.size(); ++idx) {
+    G4VPhysicalVolume* iptPV = iptPVs[idx].second;
+    const G4double iptCenterWorldZ = iptPV->GetTranslation().z();
+    G4LogicalVolume* iptLV = iptPV->GetLogicalVolume();
+    bool foundIptSi = false;
+    for (std::size_t c = 0; c < iptLV->GetNoDaughters(); ++c) {
+      G4VPhysicalVolume* subPV = iptLV->GetDaughter(c);
+      if (subPV->GetLogicalVolume() == fPixelSensorLV) {
+        fSiliconZPositions.push_back(iptCenterWorldZ + subPV->GetTranslation().z());
+        foundIptSi = true;
+        break;
+      }
+    }
+    if (!foundIptSi) {
+      G4Exception("DetectorConstruction::ComputeSiliconZPositions", "Geom007", FatalException,
+                  "IPTPixelLayer missing placed PixelSensorLV.");
+    }
     fLayerIsPixel.push_back(true);
-    iptZ += fIPTPixelBlockThickness;
   }
 
-  G4cout << "Computed Z positions: "
+  G4cout << "Computed Z positions from physical G4PVPlacements: "
          << fSiliconZPositions.size()  << " silicon planes, "
          << fTungstenZPositions.size() << " tungsten plates, "
          << fScintZPositions.size()    << " scintillator panels" << G4endl;
+}
+
+void DetectorConstruction::VerifyGeometryWithNavigator() const
+{
+  G4Navigator nav;
+  nav.SetWorldVolume(fWorldPV);
+
+  // 1. Verify all Silicon pixel planes lie inside fPixelSensorLV (G4_Si)
+  const G4double siX = fPixelDetectorOffsetX;
+  const G4double siY = fPixelDetectorOffsetY + fDetectorYOffset;
+  for (std::size_t i = 0; i < fSiliconZPositions.size(); ++i) {
+    const G4ThreeVector pt(siX, siY, fSiliconZPositions[i]);
+    G4VPhysicalVolume* pv = nav.LocateGlobalPointAndSetup(pt);
+    if (!pv || pv->GetLogicalVolume() != fPixelSensorLV ||
+        pv->GetLogicalVolume()->GetMaterial()->GetName() != "G4_Si") {
+      G4ExceptionDescription msg;
+      msg << "Silicon Z self-test failed at plane " << i << " (z=" << fSiliconZPositions[i] / mm
+          << " mm): located volume=" << (pv ? pv->GetName() : "NULL")
+          << ", material=" << (pv ? pv->GetLogicalVolume()->GetMaterial()->GetName() : "NULL");
+      G4Exception("DetectorConstruction::VerifyGeometryWithNavigator", "GeomCheckSi", FatalException, msg);
+    }
+  }
+
+  // 2. Verify all 108 Tungsten plates (centre and +/- 0.48*thickness faces) lie inside fTungstenPlateLV
+  const G4double wX = fScintDetectorOffsetX + fTungstenCornerShiftX;
+  const G4double wY = fScintDetectorOffsetY + fTungstenCornerShiftY + fDetectorYOffset;
+  for (std::size_t i = 0; i < fTungstenZPositions.size(); ++i) {
+    const G4double halfSpan = 0.48 * fTungstenThicknesses[i];
+    for (G4double dz : {-halfSpan, 0.0, +halfSpan}) {
+      const G4ThreeVector pt(wX, wY, fTungstenZPositions[i] + dz);
+      G4VPhysicalVolume* pv = nav.LocateGlobalPointAndSetup(pt);
+      if (!pv || pv->GetLogicalVolume() != fTungstenPlateLV) {
+        G4ExceptionDescription msg;
+        msg << "Tungsten Z self-test failed at plate " << i << " (z=" << (fTungstenZPositions[i] + dz) / mm
+            << " mm): located volume=" << (pv ? pv->GetName() : "NULL")
+            << ", material=" << (pv ? pv->GetLogicalVolume()->GetMaterial()->GetName() : "NULL");
+        G4Exception("DetectorConstruction::VerifyGeometryWithNavigator", "GeomCheckW", FatalException, msg);
+      }
+    }
+  }
+
+  // 3. Verify all placed Scintillator panels lie inside active vinyltoluene bars
+  if (fNumScintPanelsPerLayer == 2) {
+    const G4double pitchX = fScintDetectorWidth / NumScintBarsAcross(fScintDetectorWidth);
+    const G4double pitchY = fScintDetectorHeight / NumScintBarsAcross(fScintDetectorHeight);
+    // Probe at +0.5*pitch from panel centre so point hits the exact centre of bar #20 (not inter-bar gap)
+    const G4double scX = fScintDetectorOffsetX + 0.5 * pitchX;
+    const G4double scY = fScintDetectorOffsetY + fDetectorYOffset + 0.5 * pitchY;
+    for (std::size_t i = 0; i < fScintZPositions.size(); ++i) {
+      const G4ThreeVector pt(scX, scY, fScintZPositions[i]);
+      G4VPhysicalVolume* pv = nav.LocateGlobalPointAndSetup(pt);
+      if (!pv || (pv->GetLogicalVolume() != fScintillatorVertLV &&
+                  pv->GetLogicalVolume() != fScintillatorHorizLV)) {
+        G4ExceptionDescription msg;
+        msg << "Scintillator Z self-test failed at panel " << i << " (z=" << fScintZPositions[i] / mm
+            << " mm): located volume=" << (pv ? pv->GetName() : "NULL")
+            << ", material=" << (pv ? pv->GetLogicalVolume()->GetMaterial()->GetName() : "NULL");
+        G4Exception("DetectorConstruction::VerifyGeometryWithNavigator", "GeomCheckScint", FatalException, msg);
+      }
+    }
+  }
+
+  // 4. Verify Sm2Co17 Halbach permanent magnet shells when spectrometer is enabled
+  const char* disableShells = std::getenv("PINPOINT_DISABLE_MAGNET_SHELLS");
+  const bool shellsEnabled = fEnableFaserSpectrometer && (!disableShells || std::string(disableShells) != "1");
+  if (shellsEnabled) {
+    const G4double fieldYOffset = -0.5 * fPixelSensorHeight + fInnerRadius + fDetectorYOffset;
+    const G4double rMid = 0.5 * (fInnerRadius + fOuterRadius);
+    for (G4double zMag : {fMagnet0Position, fMagnet1Position, fMagnet2Position}) {
+      const G4ThreeVector pt(rMid, fieldYOffset, zMag);
+      G4VPhysicalVolume* pv = nav.LocateGlobalPointAndSetup(pt);
+      if (!pv || pv->GetLogicalVolume()->GetMaterial()->GetName() != "Sm2Co17") {
+        G4ExceptionDescription msg;
+        msg << "Magnet shell self-test failed at z=" << zMag / mm << " mm: material="
+            << (pv ? pv->GetLogicalVolume()->GetMaterial()->GetName() : "NULL");
+        G4Exception("DetectorConstruction::VerifyGeometryWithNavigator", "GeomCheckMagnet", FatalException, msg);
+      }
+    }
+  }
+
+  G4cout << "G4Navigator geometry & material startup self-test PASSED: "
+         << fSiliconZPositions.size() << " G4_Si planes, "
+         << fTungstenZPositions.size() << " G4_W plates (3-point check), "
+         << fScintZPositions.size() << " vinyltoluene panels." << G4endl;
 }
 
 

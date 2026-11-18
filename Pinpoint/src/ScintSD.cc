@@ -12,10 +12,16 @@
 #include "TrackInformation.hh"
 #include "G4ios.hh"
 #include "G4Box.hh"
+#include "G4EmSaturation.hh"
+#include "G4LossTableManager.hh"
 #include "G4PhysicalConstants.hh"
 #include "Randomize.hh"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <map>
 #include <set>
+#include <vector>
 #include <limits>
 
 std::set<G4int> ScintillatorSD::sScintMuonDescendants;
@@ -233,14 +239,24 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     barEnergyMap[barID_key] += edep;
     if(IsFromMuon(trackID)) barFromMuonMap[barID_key] = true;
 
-    // Fast BC408 light/PE model: accumulate this step's contribution to the bar's SiPM signal.
+    // Fast BC408 light/PE model with Birks' law quenching (k_B = 0.126 mm/MeV on vinyltoluene).
     if (const G4Box* barBox = dynamic_cast<const G4Box*>(touchable->GetVolume()->GetLogicalVolume()->GetSolid())) {
         const G4double halfLength = isHorizontal ? barBox->GetXHalfLength() : barBox->GetYHalfLength();
         const G4ThreeVector localPos = touchable->GetHistory()->GetTopTransform().TransformPoint(preStep->GetPosition());
         // SiPM at local +Y for vertical bars, local -X for horizontal bars.
         const G4double distToSiPM = isHorizontal ? (localPos.x() + halfLength) : (halfLength - localPos.y());
 
-        const G4double attenuated = edep * kLightYield * std::exp(-distToSiPM / kAttenuationLength);
+        static const bool disableBirks = ([]() {
+            const char* env = std::getenv("PINPOINT_DISABLE_BIRKS");
+            return env && std::string(env) == "1";
+        })();
+        G4double visEdep = edep;
+        if (!disableBirks) {
+            if (G4EmSaturation* emSat = G4LossTableManager::Instance()->EmSaturation()) {
+                visEdep = emSat->VisibleEnergyDepositionAtAStep(step);
+            }
+        }
+        const G4double attenuated = visEdep * kLightYield * std::exp(-distToSiPM / kAttenuationLength);
         const G4double arrivalTime = preStep->GetGlobalTime() + distToSiPM / kGroupVelocity;
 
         auto& sig = barSignalMap[barID_key];
@@ -259,6 +275,18 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
 
 void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
 {
+    static const double sSiPMNumPixels = ([]() {
+        const char* env = std::getenv("PINPOINT_SIPM_NPIX");
+        return env ? std::atof(env) : 14400.0; // 3x3 mm^2, 25 um pitch SiPM microcell count
+    })();
+
+    struct PendingHit {
+        ScintHit* hit;
+        G4int rawPE;
+    };
+    using PhysicalBarKey = std::tuple<G4int, G4int, G4int>; // (panelID, isHorizontal, barID)
+    std::map<PhysicalBarKey, std::vector<PendingHit>> barGroups;
+
     // Bar-level hits: sum of all pixel energy in the same row/column per track
     for(const auto& [hitID, edep] : barEnergyMap)
     {
@@ -280,12 +308,49 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
 
         const auto& sig = barSignalMap[hitID];
         const G4double nPEMean = sig.attenuatedYield * kTransportEff * kQuantumEff;
-        hit->SetPhotoelectrons(static_cast<G4int>(CLHEP::RandPoisson::shoot(nPEMean)));
+        const G4int rawPE = (nPEMean > 0.) ? static_cast<G4int>(CLHEP::RandPoisson::shoot(nPEMean)) : 0;
+        hit->SetPhotoelectrons(rawPE);
         hit->SetHitTime(sig.earliestArrivalTime < std::numeric_limits<G4double>::max()
                         ? sig.earliestArrivalTime + CLHEP::RandExponential::shoot(kDecayConstant)
                         : -1.);
 
+        barGroups[{hitID.panelID, hitID.isHorizontal ? 1 : 0, hitID.barID}].push_back({hit, rawPE});
         fHitsCollection->insert(hit);
+    }
+
+    // Apply physical bar-level SiPM microcell occupancy saturation across all tracks in the same bar
+    if (sSiPMNumPixels > 0.0) {
+        for (auto& [barKey, vec] : barGroups) {
+            long long totalRaw = 0;
+            for (const auto& ph : vec) totalRaw += ph.rawPE;
+            if (totalRaw <= 0) continue;
+            const double satMean = sSiPMNumPixels * (1.0 - std::exp(-static_cast<double>(totalRaw) / sSiPMNumPixels));
+            const long long totalSat = std::max(0LL, static_cast<long long>(std::llround(satMean)));
+            if (totalSat == totalRaw) continue;
+
+            // Apportion integer saturated PEs across track records via largest-remainder rounding
+            long long assigned = 0;
+            std::vector<std::pair<double, std::size_t>> remainders;
+            remainders.reserve(vec.size());
+            std::vector<G4int> alloc(vec.size(), 0);
+            for (std::size_t idx = 0; idx < vec.size(); ++idx) {
+                const double exact = (static_cast<double>(vec[idx].rawPE) * static_cast<double>(totalSat))
+                                     / static_cast<double>(totalRaw);
+                const auto fl = static_cast<long long>(std::floor(exact));
+                alloc[idx] = static_cast<G4int>(fl);
+                assigned += fl;
+                remainders.emplace_back(exact - static_cast<double>(fl), idx);
+            }
+            std::sort(remainders.begin(), remainders.end(),
+                      [](const auto& a, const auto& b) { return a.first > b.first; });
+            long long rem = totalSat - assigned;
+            for (std::size_t k = 0; k < remainders.size() && rem > 0; ++k, --rem) {
+                alloc[remainders[k].second] += 1;
+            }
+            for (std::size_t idx = 0; idx < vec.size(); ++idx) {
+                vec[idx].hit->SetPhotoelectrons(alloc[idx]);
+            }
+        }
     }
 
     // Pixel-level hits: individual scintillator pixel energy per track

@@ -1,6 +1,8 @@
 #include "RunAction.hh"
 
 #include "AnalysisManager.hh"
+#include "DetectorConstruction.hh"
+#include "G4RunManager.hh"
 
 RunAction::RunAction() :
   G4UserRunAction() 
@@ -11,6 +13,10 @@ RunAction::RunAction() :
 }
 
 void RunAction::BeginOfRunAction(const G4Run*) {
+  if (const auto* det = dynamic_cast<const DetectorConstruction*>(
+          G4RunManager::GetRunManager()->GetUserDetectorConstruction())) {
+    det->VerifyGeometryWithNavigator();
+  }
   AnalysisManager* analysis = AnalysisManager::GetInstance();
   analysis->BeginOfRun();
 }

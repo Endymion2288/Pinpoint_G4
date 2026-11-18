@@ -23,6 +23,9 @@
 #include "TApplication.h"
 #include "TROOT.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <string>
 
 GFaserGenerator::GFaserGenerator()
@@ -137,10 +140,24 @@ G4String GFaserGenerator::EncodeProcessName() const
 
 void GFaserGenerator::GeneratePrimaries(G4Event* event)
 {
-  // complete line from PrimaryGeneratorAction...
-  G4cout << ") : GFaser Generator ===oooOOOooo===" << G4endl;
-  G4cout << "oooOOOooo Event # " << fCurrentEvent << "/" << fTotalEvents << " oooOOOooo" << G4endl;
-  G4cout << "GeneratePrimaries from file " << fInputFileName << G4endl;
+  static const bool sVerboseGen = ([]() {
+    const char* env = std::getenv("PINPOINT_VERBOSE_GEN");
+    return env && std::string(env) == "1";
+  })();
+  static const bool sUseInputZ = ([]() {
+    const char* env = std::getenv("PINPOINT_USE_INPUT_Z");
+    return env && std::string(env) == "1";
+  })();
+  static const double sTauMinusHelicity = ([]() {
+    const char* env = std::getenv("PINPOINT_TAU_HELICITY");
+    return env ? std::atof(env) : -1.0;
+  })();
+
+  if (sVerboseGen) {
+    G4cout << ") : GFaser Generator ===oooOOOooo===" << G4endl;
+    G4cout << "oooOOOooo Event # " << fCurrentEvent << "/" << fTotalEvents << " oooOOOooo" << G4endl;
+    G4cout << "GeneratePrimaries from file " << fInputFileName << G4endl;
+  }
 
   if (fCurrentEvent >= fTotalEvents) {
     G4cerr << "** event index beyond range !! **" << G4endl;
@@ -162,14 +179,18 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
   fGfaserTree->GetEntry(fCurrentEvent);
 
   // If fHitPixelArea is set, advance past any events whose neutrino transverse
-  // position falls outside the pixel detector's footprint
+  // position falls outside the pixel detector's world footprint (accounting for fDetectorYOffset)
   if (fHitPixelArea) {
     const G4double halfW = 0.5 * detector->GetPixelDetectorWidth();
     const G4double halfH = 0.5 * detector->GetPixelDetectorHeight();
-    while (std::abs(fVx * m) > halfW || std::abs(fVy * m) > halfH) {
-      G4cout << "Skipping event " << fCurrentEvent
-             << " (Vx=" << fVx * 100 << " cm, Vy=" << fVy * 100 << " cm"
-             << " outside pixel area " << halfW / cm << " x " << halfH / cm << " cm)" << G4endl;
+    const G4double pixCenterX = detector->GetPixelDetectorOffsetX();
+    const G4double pixCenterY = detector->GetPixelDetectorOffsetY() + detector->GetDetectorYOffset();
+    while (std::abs(fVx * m - pixCenterX) > halfW || std::abs(fVy * m - pixCenterY) > halfH) {
+      if (sVerboseGen) {
+        G4cout << "Skipping event " << fCurrentEvent
+               << " (Vx=" << fVx * 100 << " cm, Vy=" << fVy * 100 << " cm"
+               << " outside pixel area)" << G4endl;
+      }
       if (++fCurrentEvent >= fTotalEvents) {
         G4cerr << "** No events within pixel area remain! **" << G4endl;
         return;
@@ -179,10 +200,18 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
   }
 
   event->SetEventID(fCurrentEvent);
-  fVz = GenerateRandomZVertex();
+  if (!sUseInputZ) {
+    fVz = GenerateRandomZVertex();
+  }
 
-  if (fVz < 0 || fVz > detector->GetNLayers() * detector->GetLayerThickness()) {
-    G4cerr << "** vertex z position out of range !! **" << G4endl;
+  const auto& wCentres = detector->GetTungstenZPositions();
+  const auto& wThick = detector->GetTungstenThicknesses();
+  if (!wCentres.empty()) {
+    const G4double zMin = wCentres.front() - 0.5 * wThick.front() - 1.0 * um;
+    const G4double zMax = wCentres.back() + 0.5 * wThick.back() + 1.0 * um;
+    if (!sUseInputZ && (fVz * m < zMin || fVz * m > zMax)) {
+      G4cerr << "** vertex z position out of tungsten stack range: " << (fVz * m) / mm << " mm !! **" << G4endl;
+    }
   }
 
   G4ThreeVector vertexPosition(fVx * m, fVy * m, fVz * m);
@@ -197,10 +226,20 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
     // Create primary particle
     G4LorentzVector p( (*fPx)[i]*GeV, (*fPy)[i]*GeV, (*fPz)[i]*GeV, (*fE)[i]*GeV );
     G4PrimaryParticle* primaryParticle = new G4PrimaryParticle(particleDefinition, p.x(), p.y(), p.z(), p.e());
+    // Set V-A longitudinal helicity polarization for primary tau-/tau+ leptons
+    if (std::abs(pdg) == 15 && p.vect().mag2() > 0.) {
+      const double h = (pdg > 0) ? sTauMinusHelicity : -sTauMinusHelicity;
+      if (std::abs(h) > 0.5) {
+        const G4ThreeVector polVec = (h > 0. ? 1.0 : -1.0) * p.vect().unit();
+        primaryParticle->SetPolarization(polVec.x(), polVec.y(), polVec.z());
+      }
+    }
     vertex->SetPrimary(primaryParticle);
   }
-  // Add vertex to event
-  G4cout << "Placing Vertex at " << vertex->GetX0() / mm << ", " << vertex->GetY0() / mm  << ", " << vertex->GetZ0() / mm  << G4endl;
+  if (sVerboseGen) {
+    G4cout << "Placing Vertex at " << vertex->GetX0() / mm << ", "
+           << vertex->GetY0() / mm << ", " << vertex->GetZ0() / mm << G4endl;
+  }
   event->AddPrimaryVertex(vertex);
 
   GeneratorVertexMetadata metadata;
@@ -297,9 +336,15 @@ G4double GFaserGenerator::GenerateRandomZVertex() const
     cumul += thicknesses[k];
   }
 
-  G4cout << "Generated vertex z = " << z / mm << " mm"
-         << " (plate " << chosen
-         << ", total W = " << totalT / mm << " mm)" << G4endl;
+  static const bool sVerboseZ = ([]() {
+    const char* env = std::getenv("PINPOINT_VERBOSE_GEN");
+    return env && std::string(env) == "1";
+  })();
+  if (sVerboseZ) {
+    G4cout << "Generated vertex z = " << z / mm << " mm"
+           << " (plate " << chosen
+           << ", total W = " << totalT / mm << " mm)" << G4endl;
+  }
 
   return z / m;  // convert to metres for the vertex position
 }

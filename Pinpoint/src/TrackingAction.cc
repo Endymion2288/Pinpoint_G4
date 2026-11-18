@@ -2,237 +2,174 @@
 #include "TrackInformation.hh"
 #include "AnalysisManager.hh"
 
-#include "G4TrackingManager.hh"
+#include "G4Event.hh"
+#include "G4EventManager.hh"
+#include "G4Step.hh"
 #include "G4Track.hh"
+#include "G4TrackingManager.hh"
+#include "G4Trajectory.hh"
+#include "G4VProcess.hh"
 
-TrackingAction::TrackingAction() : G4UserTrackingAction() {;}
+#include <cmath>
+#include <cstdlib>
+#include <string>
+
+namespace {
+
+bool IsCharmedHadronPDG(G4int absPDG)
+{
+  return (absPDG == 411 || absPDG == 421 || absPDG == 431 ||
+          absPDG == 4122 || absPDG == 4112 || absPDG == 4212 ||
+          absPDG == 4222 || absPDG == 4132 || absPDG == 4232);
+}
+
+TrackInformation* EnsureTrackInfo(const G4Track* track)
+{
+  auto* info = static_cast<TrackInformation*>(track->GetUserInformation());
+  if (!info) {
+    info = new TrackInformation();
+    track->SetUserInformation(info);
+  }
+  return info;
+}
+
+TrackInformation* PropagateShowerFlags(G4Track* secondary, const TrackInformation* parentInfo)
+{
+  auto* secInfo = EnsureTrackInfo(secondary);
+  if (parentInfo) {
+    if (parentInfo->IsTrackFromPrimaryPizero())   secInfo->SetTrackIsFromPrimaryPizero(1);
+    if (parentInfo->IsTrackFromFSLPizero())       secInfo->SetTrackIsFromFSLPizero(1);
+    if (parentInfo->IsTrackFromPrimaryEMShower()) secInfo->SetTrackIsFromPrimaryEMShower(1);
+    if (parentInfo->IsTrackFromCharmedHadron())   secInfo->SetTrackIsFromCharmedHadron(1);
+    if (parentInfo->IsTrackFromTau())             secInfo->SetTrackIsFromTau(1);
+  }
+  return secInfo;
+}
+
+// Compact 2-point trajectory (production + stopping/decay endpoint) for primary tau/charm
+// and their direct decay daughters, avoiding O(10^5) shower trajectory points in batch jobs.
+class EndpointTrajectory : public G4Trajectory {
+public:
+  explicit EndpointTrajectory(const G4Track* track) : G4Trajectory(track) {}
+  void AppendStep(const G4Step* step) override {
+    if (step && step->GetTrack() && step->GetTrack()->GetTrackStatus() != fAlive) {
+      G4Trajectory::AppendStep(step);
+    }
+  }
+  void MergeTrajectory(G4VTrajectory*) override {}
+};
+
+} // namespace
+
+TrackingAction::TrackingAction() : G4UserTrackingAction()
+{
+  const char* envCompact = std::getenv("PINPOINT_COMPACT_TRUTH");
+  fCompactTruthEnabled = (envCompact && std::string(envCompact) == "1");
+}
 
 void TrackingAction::PreUserTrackingAction(const G4Track* aTrack)
 {
+  if (!fCompactTruthEnabled) return;
+  const G4Event* curEvt = G4EventManager::GetEventManager()->GetConstCurrentEvent();
+  const int evtID = curEvt ? curEvt->GetEventID() : -1;
+  if (evtID != fCurrentEventID) {
+    fHeavyParents.clear();
+    fCurrentEventID = evtID;
+  }
+  const G4int absPDG = std::abs(aTrack->GetParticleDefinition()->GetPDGEncoding());
+  const bool isHeavyPrimary = (aTrack->GetParentID() == 0) && (absPDG == 15 || IsCharmedHadronPDG(absPDG));
+  if (isHeavyPrimary) {
+    fHeavyParents.insert(aTrack->GetTrackID());
+  }
+  const bool keep = isHeavyPrimary || (fHeavyParents.count(aTrack->GetParentID()) > 0);
+  fpTrackingManager->SetStoreTrajectory(keep ? 1 : 0);
+  if (keep) {
+    fpTrackingManager->SetTrajectory(new EndpointTrajectory(aTrack));
+  }
 }
 
 void TrackingAction::PostUserTrackingAction(const G4Track* aTrack)
 {
-  if (aTrack->GetParentID()==0) 
-  {
+  const G4int pdg = aTrack->GetParticleDefinition()->GetPDGEncoding();
+  const G4int absPDG = std::abs(pdg);
+  const G4int parentID = aTrack->GetParentID();
+
+  if (parentID == 0) {
     AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-  }
-  if (aTrack->GetParentID()==0) 
-  {
-    if (aTrack->GetParticleDefinition()->GetPDGEncoding()==111) 
-    {
-      // in case of pizero in the list of primary track
-      // its decay products are also counted as primary particles, mostly 2 gammas
-      G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-      if (secondaries) 
-      {
-        size_t nSeco = secondaries->size();
-        if (nSeco>0) 
-        {
-          for (size_t i=0; i<nSeco; ++i) 
-          {
-            if ((*secondaries)[i]->GetCreatorProcess()->GetProcessName()=="Decay") 
-            {
-              TrackInformation* info =  new TrackInformation();
-              info->SetTrackIsFromPrimaryPizero(1);
-              (*secondaries)[i]->SetUserInformation(info);
-              AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-            }
-          }
-        }
+    if (absPDG == 11) {
+      TrackInformation* pInfo = EnsureTrackInfo(aTrack);
+      pInfo->SetTrackIsFromPrimaryLepton(1);
+      pInfo->SetTrackIsFromPrimaryEMShower(1);
+    } else if (absPDG == 13 || absPDG == 15) {
+      TrackInformation* pInfo = EnsureTrackInfo(aTrack);
+      pInfo->SetTrackIsFromPrimaryLepton(1);
+      if (absPDG == 15) {
+        pInfo->SetTrackIsFromTau(1);
       }
+    } else if (IsCharmedHadronPDG(absPDG)) {
+      EnsureTrackInfo(aTrack)->SetTrackIsFromCharmedHadron(1);
     }
   }
 
-  if (aTrack->GetTrackID()==1 &&
-      (abs(aTrack->GetParticleDefinition()->GetPDGEncoding())==15 ||
-       abs(aTrack->GetParticleDefinition()->GetPDGEncoding())==13)) 
-  {
-    // in case of the lepton decays, the decay products are counted as primary particles
-    // * tau- decay (dominant)
-    // * mu- decay
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries) 
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0) 
-      {
-        for (size_t i=0; i<nSeco; ++i) 
-        {
-          if ((*secondaries)[i]->GetCreatorProcess()->GetProcessName()=="Decay") 
-          {
-            TrackInformation* info =  new TrackInformation();
-            info->SetTrackIsFromPrimaryLepton(1);
-            (*secondaries)[i]->SetUserInformation(info);
-            AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-          }
-        }
-      }
-    }
+  const auto* info = static_cast<const TrackInformation*>(aTrack->GetUserInformation());
+  G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
+  if (!secondaries || secondaries->empty()) {
+    return;
   }
 
-  if (aTrack->GetTrackID()==1 && abs(aTrack->GetParticleDefinition()->GetPDGEncoding())==11)
-  {
-    const auto* info =static_cast<const TrackInformation*>(aTrack->GetUserInformation());
-    TrackInformation* newInfo =  new TrackInformation();
-    if (info) {
-      newInfo->SetTrackIsFromPrimaryPizero(info->IsTrackFromPrimaryPizero());
-      newInfo->SetTrackIsFromFSLPizero(info->IsTrackFromFSLPizero());
-      newInfo->SetTrackIsFromPrimaryLepton(info->IsTrackFromPrimaryLepton());
-    }
-    newInfo->SetTrackIsFromPrimaryEMShower(1);
-    aTrack->SetUserInformation(newInfo);
-  }
+  const bool isPrimaryPizero = (parentID == 0 && pdg == 111);
+  const bool isPrimaryHeavyLepton = (parentID == 0 && (absPDG == 15 || absPDG == 13));
+  const bool isTau = (absPDG == 15);
+  const bool fromTau = (info && info->IsTrackFromTau()) || isTau;
+  const bool isCharm = IsCharmedHadronPDG(absPDG);
+  const bool fromCharm = (info && info->IsTrackFromCharmedHadron()) || isCharm;
+  const bool fromPrimaryEM = (info && info->IsTrackFromPrimaryEMShower()) && (absPDG == 11 || absPDG == 22);
+  const bool isFSLDecayPizero = (pdg == 111) && info && info->IsTrackFromPrimaryLepton() &&
+                                aTrack->GetCreatorProcess() &&
+                                aTrack->GetCreatorProcess()->GetProcessName() == "Decay";
 
-  const auto* info =static_cast<const TrackInformation*>(aTrack->GetUserInformation());
-  G4bool fromPrimaryEMShower = info && info->IsTrackFromPrimaryEMShower();
+  for (std::size_t i = 0; i < secondaries->size(); ++i) {
+    G4Track* sec = (*secondaries)[i];
+    const G4VProcess* proc = sec->GetCreatorProcess();
+    const bool isDecay = (proc && proc->GetProcessName() == "Decay");
 
-  if (fromPrimaryEMShower &&
-      (abs(aTrack->GetParticleDefinition()->GetPDGEncoding())==11 ||
-       abs(aTrack->GetParticleDefinition()->GetPDGEncoding())==22))
-  {
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries)
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0)
-      {
-        for (size_t i=0; i<nSeco; ++i)
-        {
-          TrackInformation* info =  new TrackInformation();
-          info->SetTrackIsFromPrimaryEMShower(1);
-          (*secondaries)[i]->SetUserInformation(info);
-        }
-      }
+    // Monotonically propagate existing ancestry flags without ever overwriting or leaking
+    TrackInformation* secInfo = nullptr;
+    if (fromTau || fromCharm || fromPrimaryEM ||
+        (info && (info->IsTrackFromPrimaryPizero() || info->IsTrackFromFSLPizero()))) {
+      secInfo = PropagateShowerFlags(sec, info);
+      if (fromTau) secInfo->SetTrackIsFromTau(1);
+      if (fromCharm) secInfo->SetTrackIsFromCharmedHadron(1);
+      if (fromPrimaryEM) secInfo->SetTrackIsFromPrimaryEMShower(1);
     }
-  }
 
-  // Track charmed hadrons and their decay products (including through neutral particles)
-  // Charmed hadron PDG codes: 411 (D+), 421 (D0), 431 (Ds+), 4122 (Lambda_c+), 4112 (Sigma_c0), 4212 (Sigma_c+), 4222 (Sigma_c++), 4132 (Xi_c0), 4232 (Xi_c+)
-  G4int absPDG = std::abs(aTrack->GetParticleDefinition()->GetPDGEncoding());
-  G4bool isCharmedHadron = (absPDG == 411 || absPDG == 421 || absPDG == 431 || 
-                             absPDG == 4122 || absPDG == 4112 || absPDG == 4212 || 
-                             absPDG == 4222 || absPDG == 4132 || absPDG == 4232);
-  
-  G4bool fromCharmedHadron = info && info->IsTrackFromCharmedHadron();
-  
-  // If this is a primary charmed hadron, its decay products are counted as primary particles
-  if (isCharmedHadron && (aTrack->GetParentID() == 0 || aTrack->GetParentID() == 1))
-  {
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries)
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0)
-      {
-        for (size_t i=0; i<nSeco; ++i)
-        {
-          if ((*secondaries)[i]->GetCreatorProcess()->GetProcessName()=="Decay")
-          {
-            TrackInformation* newInfo = new TrackInformation();
-            newInfo->SetTrackIsFromCharmedHadron(1);
-            (*secondaries)[i]->SetUserInformation(newInfo);
-            AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-          }
-        }
-      }
+    if (isPrimaryPizero && isDecay) {
+      if (!secInfo) secInfo = EnsureTrackInfo(sec);
+      secInfo->SetTrackIsFromPrimaryPizero(1);
+      AnalysisManager::GetInstance()->AddOnePrimaryTrack();
     }
-  }
-  // If this track comes from a charmed hadron, tag all its decay products
-  else if (isCharmedHadron || fromCharmedHadron)
-  {
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries)
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0)
-      {
-        for (size_t i=0; i<nSeco; ++i)
-        {
-          TrackInformation* newInfo = new TrackInformation();
-          newInfo->SetTrackIsFromCharmedHadron(1);
-          (*secondaries)[i]->SetUserInformation(newInfo);
-        }
-      }
-    }
-  }
 
-  absPDG = std::abs(aTrack->GetParticleDefinition()->GetPDGEncoding());
-  G4bool isTau = absPDG == 15;
-  G4bool fromTau = info && info->IsTrackFromTau();
-  // If this is a primary tau lepton, its decay products are counted as primary particles
-  if ((isTau) && (aTrack->GetParentID() == 0 || aTrack->GetParentID() == 1))
-  {
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries)
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0)
-      {
-        for (size_t i=0; i<nSeco; ++i)
-        {
-          if ((*secondaries)[i]->GetCreatorProcess()->GetProcessName()=="Decay")
-          {
-            TrackInformation* newInfo = new TrackInformation();
-            newInfo->SetTrackIsFromTau(1);
-            (*secondaries)[i]->SetUserInformation(newInfo);
-            AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-          }
-        }
-      }
+    if (isPrimaryHeavyLepton && isDecay) {
+      if (!secInfo) secInfo = EnsureTrackInfo(sec);
+      secInfo->SetTrackIsFromPrimaryLepton(1);
+      if (isTau) secInfo->SetTrackIsFromTau(1);
+      AnalysisManager::GetInstance()->AddOnePrimaryTrack();
+    } else if (isTau && (parentID == 1) && isDecay) {
+      if (!secInfo) secInfo = EnsureTrackInfo(sec);
+      secInfo->SetTrackIsFromTau(1);
+      AnalysisManager::GetInstance()->AddOnePrimaryTrack();
     }
-  }
-  // If this track comes from a charmed hadron, tag all its decay products
-  else if (isTau || fromTau)
-  {
-    G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-    if (secondaries)
-    {
-      size_t nSeco = secondaries->size();
-      if (nSeco>0)
-      {
-        for (size_t i=0; i<nSeco; ++i)
-        {
-          TrackInformation* newInfo = new TrackInformation();
-          newInfo->SetTrackIsFromTau(1);
-          (*secondaries)[i]->SetUserInformation(newInfo);
-        }
-      }
-    }
-  }
 
-  if (aTrack->GetParentID()==1 && aTrack->GetCreatorProcess()->GetProcessName()=="Decay") 
-  {
-    // in case of tau decay pizero
-    // decay products of this pizero are also counted as primary particles, mostly 2 gammas
-    if (aTrack->GetParticleDefinition()->GetPDGEncoding()==111) 
-    {
-      G4TrackVector* secondaries = fpTrackingManager->GimmeSecondaries();
-      if (secondaries) 
-      {
-        size_t nSeco = secondaries->size();
-        if (nSeco>0) 
-        {
-          for (size_t i=0; i<nSeco; ++i) 
-          {
-            if ((*secondaries)[i]->GetCreatorProcess()->GetProcessName()=="Decay") 
-            {
-              TrackInformation* info =  new TrackInformation();
-              info->SetTrackIsFromFSLPizero(1);
-              (*secondaries)[i]->SetUserInformation(info);
-              AnalysisManager::GetInstance()->AddOnePrimaryTrack();
-            }
-          }
-        }
-      }
+    if (isCharm && (parentID == 0 || parentID == 1) && isDecay) {
+      if (!secInfo) secInfo = EnsureTrackInfo(sec);
+      secInfo->SetTrackIsFromCharmedHadron(1);
+      AnalysisManager::GetInstance()->AddOnePrimaryTrack();
+    }
+
+    if (isFSLDecayPizero && isDecay) {
+      if (!secInfo) secInfo = EnsureTrackInfo(sec);
+      secInfo->SetTrackIsFromFSLPizero(1);
+      AnalysisManager::GetInstance()->AddOnePrimaryTrack();
     }
   }
-  
-  //TrackInformation* aTrackInfo = (TrackInformation*)(aTrack->GetUserInformation());
-  //if (aTrackInfo) {
-  //  if (aTrackInfo->IsTrackFromPrimaryTau() | aTrackInfo->IsTrackFromPrimaryPizero()) {
-  //    std::cout<<aTrack->GetParentID()<<" "<<aTrack->GetParticleDefinition()->GetPDGEncoding()<<std::endl;
-  //    aTrackInfo->Print();
-  //  }
-  //}
 }

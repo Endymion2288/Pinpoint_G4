@@ -12,18 +12,17 @@ TrackInformation::TrackInformation()
   fFromPrimaryEMShower = 0;
   fFromCharmedHadron = 0;
   fFromTau = 0;
-  fHitIndices = std::make_shared<std::vector<G4long>>();
 }
 
-TrackInformation::TrackInformation(const G4Track* aTrack) 
+TrackInformation::TrackInformation(const G4Track* /*aTrack*/) 
   : G4VUserTrackInformation()
 {
   fFromPrimaryPizero = 0;
   fFromFSLPizero = 0;
   fFromPrimaryLepton = 0;
   fFromPrimaryEMShower = 0;
+  fFromCharmedHadron = 0;
   fFromTau = 0;
-  fHitIndices = std::make_shared<std::vector<G4long>>();
 }
 
 TrackInformation::~TrackInformation()
@@ -36,7 +35,9 @@ TrackInformation& TrackInformation
   fFromFSLPizero = aTrackInfo.fFromFSLPizero;
   fFromPrimaryLepton = aTrackInfo.fFromPrimaryLepton;
   fFromPrimaryEMShower = aTrackInfo.fFromPrimaryEMShower;
+  fFromCharmedHadron = aTrackInfo.fFromCharmedHadron;
   fFromTau = aTrackInfo.fFromTau;
+  fHitIndices = aTrackInfo.fHitIndices;
   return *this;
 }
 

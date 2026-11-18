@@ -21,6 +21,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     G4VPhysicalVolume* Construct() override;
     void ConstructSDandField() override;
     void DefineMaterial();
+    void VerifyGeometryWithNavigator() const;
 
   
     void SetReadFile(const G4String& File);
@@ -82,6 +83,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     G4double GetPixelDetectorOffsetY() const { return fPixelDetectorOffsetY; }
     G4double GetScintDetectorOffsetX() const { return fScintDetectorOffsetX; }
     G4double GetScintDetectorOffsetY() const { return fScintDetectorOffsetY; }
+    G4double GetDetectorYOffset() const { return fDetectorYOffset; }
 
 
     G4double GetTungstenPlateThickness() const { return fTungstenPlateThickness; }
@@ -161,6 +163,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
   private:
     
     void ComputeSiliconZPositions();
+    G4VPhysicalVolume* fWorldPV = nullptr;
     std::vector<G4double> fSiliconZPositions;
     std::vector<G4double> fTungstenZPositions;
     std::vector<G4double> fTungstenThicknesses;

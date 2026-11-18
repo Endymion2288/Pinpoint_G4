@@ -752,17 +752,12 @@ void AnalysisManager::FillGeomTree()
 
 void AnalysisManager::FillHitsOutput()
 {
-  G4cout << "==== Filling Hits output trees ====" << G4endl;
   int nHits = 0;
   G4int nHC = fHCofEvent->GetNumberOfCollections();
   for (G4int i = 0; i < nHC; ++i) {
       auto* hc = fHCofEvent->GetHC(i);
       auto* pixelHitCollection = dynamic_cast<PixelHitsCollection*>(hc);
       if (pixelHitCollection && pixelHitCollection->GetName() == "PixelHitsCollection") {
-        
-        G4cout << "Found hit collection: " << pixelHitCollection->GetName() << G4endl;
-
-        G4cout << "Number of hits in collection: " << pixelHitCollection->GetSize() << G4endl;
         for (auto hit : *pixelHitCollection->GetVector())
         {
           nHits++;
@@ -899,8 +894,6 @@ void AnalysisManager::FillFaserOutput()
         auto* faserHC = dynamic_cast<FaserHitsCollection*>(hc);
         if(!faserHC) continue;
         if(faserHC->GetName() != "FaserHitsCollection") continue;
-
-        G4cout << "Found FASER tracker hit collection with " << faserHC->GetSize() << " hits" << G4endl;
 
         for(size_t h = 0; h < faserHC->entries(); ++h)
         {

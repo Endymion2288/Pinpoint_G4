@@ -38,15 +38,34 @@
 #include "G4SystemOfUnits.hh"
 #include "G4Track.hh"
 
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <string>
+
 using namespace Pythia8;
+
+namespace {
+std::string ResolvePythiaXmlDir()
+{
+  if (const char* envXml = std::getenv("PYTHIA8DATA")) {
+    if (std::ifstream(std::string(envXml) + "/Index.xml").good()) {
+      return std::string(envXml);
+    }
+  }
+  const std::string lcgXml = "/cvmfs/sft.cern.ch/lcg/views/LCG_107/x86_64-el9-gcc11-opt/share/Pythia8/xmldoc";
+  if (std::ifstream(lcgXml + "/Index.xml").good()) {
+    return lcgXml;
+  }
+  return "../share/Pythia8/xmldoc";
+}
+} // namespace
 
 //....oooOO0OOooo........oooOO0OOooo........oooOO0OOooo........oooOO0OOooo......
 
 Py8Decayer::Py8Decayer() : G4VExtDecayer("Py8Decayer"), fDecayer(nullptr)
 {
-  // use default path to the xml/configs but do NOT print banner
-  //
-  fDecayer = new Pythia("../share/Pythia8/xmldoc", false);
+  fDecayer = new Pythia(ResolvePythiaXmlDir(), false);
 
   fDecayer->setRndmEnginePtr(std::make_shared<Py8DecayerEngine>());
 
@@ -62,12 +81,8 @@ Py8Decayer::Py8Decayer() : G4VExtDecayer("Py8Decayer"), fDecayer(nullptr)
   fDecayer->readString("Init:showChangedSettings=false");
   fDecayer->readString("Init:showAllParticleData=false");
   fDecayer->readString("Init:showChangedParticleData=false");
-  //
-  // specify how many Py8 events to print out, at either level
-  // in this particular case print out a maximum of 10 events
-  //
   fDecayer->readString("Next:numberShowProcess = 0");
-  fDecayer->readString("Next:numberShowEvent = 10");
+  fDecayer->readString("Next:numberShowEvent = 0");
 
   fDecayer->init();
 
@@ -122,8 +137,25 @@ G4DecayProducts* Py8Decayer::ImportDecayProducts(const G4Track& track)
   //       similar to LHA SPINUP; see Particle Decays, Hadron and Tau Decays in docs at
   //       https://pythia.org/manuals/pythia8305/Welcome.html
   //       so it's not able to handle anything like 0.99, thus we're rounding off
-  fDecayer->event.back().pol(
-    round(std::cos(track.GetPolarization().angle(track.GetMomentumDirection()))));
+  // Specify longitudinal helicity polarization in {-1, 0, +1} for Pythia8 external tau decays.
+  // Primary CC weak-current taus (ParentID == 0) have V-A helicity h(tau-) = -1, h(tau+) = +1
+  // unless explicitly overridden via track polarization or PINPOINT_TAU_HELICITY.
+  double polVal = 0.0;
+  if (track.GetPolarization().mag2() > 1e-12) {
+    polVal = std::round(std::cos(track.GetPolarization().angle(track.GetMomentumDirection())));
+  } else if (std::abs(pdgid) == 15 && track.GetParentID() == 0) {
+    double tauMinusHelicity = -1.0;
+    if (const char* envHel = std::getenv("PINPOINT_TAU_HELICITY")) {
+      tauMinusHelicity = std::atof(envHel);
+    }
+    polVal = std::round(tauMinusHelicity * (pdgid > 0 ? 1.0 : -1.0));
+  }
+  if (std::abs(pdgid) == 15) {
+    if (const char* envHel = std::getenv("PINPOINT_TAU_HELICITY")) {
+      polVal = std::round(std::atof(envHel) * (pdgid > 0 ? 1.0 : -1.0));
+    }
+  }
+  fDecayer->event.back().pol(polVal);
 
   int npart_before_decay = fDecayer->event.size();
 
