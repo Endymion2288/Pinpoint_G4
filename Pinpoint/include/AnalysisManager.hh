@@ -133,6 +133,9 @@ class AnalysisManager {
     double xBj; 
     double y;   
     double W;  
+    std::string vtxMatName;
+    std::string vtxVolName;
+    int vtxMatZ;
  
     //---------------------------------------------------
     // Output variables for TRAJECTORIES tree

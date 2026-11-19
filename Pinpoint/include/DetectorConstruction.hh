@@ -30,7 +30,11 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     G4VPhysicalVolume* GetLayerPhysVol() const { return fLayerPV; }
 
     G4int GetNFortuneBlocks() const { return nFortuneLayers; }
-    void SetNumFortuneBlocks(G4int n) { nFortuneLayers = n; }
+    void SetNumFortuneBlocks(G4int n) {
+      nFortuneLayers = n;
+      nIntermidiatePixelLayers = std::max(0, nFortuneLayers - 1);
+    }
+    G4int GetNIntermediatePixelLayers() const { return nIntermidiatePixelLayers; }
     
     G4int GetNPinpointBlocks() const { return nPinpointLayers; }
     void SetNumPinpointLayers(G4int n) { nPinpointLayers = n; }

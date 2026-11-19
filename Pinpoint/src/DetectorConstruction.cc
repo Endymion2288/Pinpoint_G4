@@ -424,7 +424,8 @@ void DetectorConstruction::ConstructIPTPixelBlockLV()
 
 G4VPhysicalVolume* DetectorConstruction::Construct()
 {
-  G4bool fCheckOverlaps = true;
+  // Keep intermediate pixel count synchronized with nFortuneLayers even after macro overrides
+  nIntermidiatePixelLayers = std::max(0, nFortuneLayers - 1);
   DefineMaterial();
   //cleaning scintillator logical volume container
   scintLVs.clear();

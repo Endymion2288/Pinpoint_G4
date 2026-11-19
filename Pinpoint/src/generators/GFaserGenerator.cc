@@ -16,6 +16,8 @@
 #include "G4String.hh"
 #include "G4Types.hh"
 #include "G4IonTable.hh"
+#include "G4Material.hh"
+#include "G4Navigator.hh"
 #include "G4TransportationManager.hh"
 
 #include "TFile.h"
@@ -152,6 +154,14 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
     const char* env = std::getenv("PINPOINT_TAU_HELICITY");
     return env ? std::atof(env) : -1.0;
   })();
+  static const bool sRequireWMaterial = ([]() {
+    const char* env = std::getenv("PINPOINT_REQUIRE_W_MATERIAL");
+    return env && std::string(env) == "1";
+  })();
+  static const bool sRequireWTarget = ([]() {
+    const char* env = std::getenv("PINPOINT_REQUIRE_W_TARGET");
+    return env && std::string(env) == "1";
+  })();
 
   if (sVerboseGen) {
     G4cout << ") : GFaser Generator ===oooOOOooo===" << G4endl;
@@ -216,6 +226,50 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
 
   G4ThreeVector vertexPosition(fVx * m, fVy * m, fVz * m);
 
+  // Per-event G4Navigator vertex volume & material lookup (Stage 322-01 target-material closure)
+  std::string vtxMatName = "unknown";
+  std::string vtxVolName = "unknown";
+  int vtxMatZ = -1;
+  if (auto* tm = G4TransportationManager::GetTransportationManager()) {
+    if (auto* nav = tm->GetNavigatorForTracking()) {
+      if (G4VPhysicalVolume* vtxVol = nav->LocateGlobalPointAndSetup(vertexPosition, nullptr, false, true)) {
+        vtxVolName = vtxVol->GetName();
+        if (auto* lv = vtxVol->GetLogicalVolume()) {
+          if (const G4Material* mat = lv->GetMaterial()) {
+            vtxMatName = mat->GetName();
+            const std::size_t nElem = mat->GetNumberOfElements();
+            if (nElem == 1) {
+              vtxMatZ = static_cast<int>(std::lround(mat->GetZ()));
+            } else if (nElem > 1) {
+              const G4double* fracs = mat->GetFractionVector();
+              std::size_t bestIdx = 0;
+              for (std::size_t ei = 1; ei < nElem; ++ei) {
+                if (fracs[ei] > fracs[bestIdx]) bestIdx = ei;
+              }
+              vtxMatZ = static_cast<int>(std::lround(mat->GetElement(bestIdx)->GetZ()));
+            }
+          }
+        }
+      }
+    }
+  }
+  if (sRequireWMaterial && (vtxMatName != "G4_W" || vtxMatZ != 74)) {
+    G4ExceptionDescription msg;
+    msg << "Event " << fCurrentEvent << " vertex (" << vertexPosition.x() / mm << ", "
+        << vertexPosition.y() / mm << ", " << vertexPosition.z() / mm
+        << ") mm landed in volume=" << vtxVolName << " material=" << vtxMatName
+        << " (Z=" << vtxMatZ << ") != G4_W (Z=74) with PINPOINT_REQUIRE_W_MATERIAL=1";
+    G4Exception("GFaserGenerator::GeneratePrimaries", "VertexMaterialMismatch", FatalException, msg);
+  }
+  const int pdgZ = (fTgtPdg >= 1000000000) ? ((fTgtPdg / 10000) % 1000) : fTgtZ;
+  if (sRequireWTarget && (fTgtZ != 74 || pdgZ != 74)) {
+    G4ExceptionDescription msg;
+    msg << "Event " << fCurrentEvent << " generator target Z=" << fTgtZ
+        << " (tgtPDG=" << fTgtPdg << ", pdgZ=" << pdgZ
+        << ") != 74 (tungsten) with PINPOINT_REQUIRE_W_TARGET=1";
+    G4Exception("GFaserGenerator::GeneratePrimaries", "GeneratorTargetMismatch", FatalException, msg);
+  }
+
   G4PrimaryVertex* vertex = new G4PrimaryVertex(vertexPosition, 0.);
   // Add primary particles
   for (int i = 0; i < fN; i++) {
@@ -265,6 +319,9 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
   metadata.y = fY;
   metadata.W = fW;
   metadata.xs = xsec;
+  metadata.vtxMatName = vtxMatName;
+  metadata.vtxVolName = vtxVolName;
+  metadata.vtxMatZ = vtxMatZ;
   fVertexMetadata.push_back(metadata);
 
   fCurrentEvent++;

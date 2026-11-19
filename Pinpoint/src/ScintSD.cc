@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <map>
 #include <set>
+#include <tuple>
 #include <vector>
 #include <limits>
 
@@ -94,13 +95,17 @@ namespace {
   constexpr G4double kDecayConstant     = 2.1 * ns;       // BC408 scintillation decay time
 }
 
-// Per-bar-per-track accumulator for the fast PE/timing model, parallel to barEnergyMap
-// (kept separate rather than folded in, so the existing edep accumulation is untouched).
+// Per-bar-per-track accumulator for proportional PE apportionment across track records
 struct BarSignalAccum {
-    G4double attenuatedYield = 0.;                               // sum_i edep_i * lightYield * exp(-d_i/attLen)
-    G4double earliestArrivalTime = std::numeric_limits<G4double>::max(); // min_i (t_i + d_i/v_group)
+    G4double attenuatedYield = 0.; // sum_i visEdep_i * lightYield * exp(-d_i/attLen)
 };
 static std::map<ScintBarHitID, BarSignalAccum> barSignalMap;
+
+// Physical bar-channel optical pulse bins: (panelID, isHorizontal, barID) -> map<timeBinPs, peMean>.
+// Accumulating at physical bar level (binned at 1 ps) guarantees that channel PE & timing are
+// 100% invariant under arbitrary MC truth trackID splitting/regrouping (Stage 322-12 fix).
+using PhysicalBarKey = std::tuple<G4int, G4int, G4int>;
+static std::map<PhysicalBarKey, std::map<long long, G4double>> barPulseMap;
 
 ScintillatorSD::ScintillatorSD(const G4String& name, const G4String& hitsCollectionName,
                                const G4String& pixelHitsCollectionName)
@@ -126,6 +131,7 @@ void ScintillatorSD::Initialize(G4HCofThisEvent* hce)
     pixelEnergyMap.clear();
     pixelFromMuonMap.clear();
     barSignalMap.clear();
+    barPulseMap.clear();
     sScintHitParticles.clear();
 }
 
@@ -258,10 +264,13 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
         }
         const G4double attenuated = visEdep * kLightYield * std::exp(-distToSiPM / kAttenuationLength);
         const G4double arrivalTime = preStep->GetGlobalTime() + distToSiPM / kGroupVelocity;
+        const G4double stepPEMean = attenuated * kTransportEff * kQuantumEff;
 
-        auto& sig = barSignalMap[barID_key];
-        sig.attenuatedYield += attenuated;
-        sig.earliestArrivalTime = std::min(sig.earliestArrivalTime, arrivalTime);
+        barSignalMap[barID_key].attenuatedYield += attenuated;
+        if (stepPEMean > 0. && std::isfinite(arrivalTime) && arrivalTime >= 0.) {
+            const long long timeBinPs = static_cast<long long>(std::llround(arrivalTime / (0.001 * ns)));
+            barPulseMap[{panelID, isHorizontal ? 1 : 0, barID}][timeBinPs] += stepPEMean;
+        }
     }
 
     // Pixel-level: accumulate energy per (layer, isHorizontal, col, row, track)
@@ -279,12 +288,20 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
         const char* env = std::getenv("PINPOINT_SIPM_NPIX");
         return env ? std::atof(env) : 14400.0; // 3x3 mm^2, 25 um pitch SiPM microcell count
     })();
+    static const int sSiPMTimeThrPE = ([]() {
+        const char* env = std::getenv("PINPOINT_SIPM_TIME_THR_PE");
+        return env ? std::max(1, std::atoi(env)) : 3; // 2.5 PE discriminator triggers on 3rd PE
+    })();
+    static const double sSiPMTimeJitter = ([]() {
+        const char* env = std::getenv("PINPOINT_SIPM_TTS_NS");
+        const double nsVal = env ? std::max(0.0, std::atof(env)) : 0.15;
+        return nsVal * ns;
+    })();
 
     struct PendingHit {
         ScintHit* hit;
-        G4int rawPE;
+        G4double trackPEMean;
     };
-    using PhysicalBarKey = std::tuple<G4int, G4int, G4int>; // (panelID, isHorizontal, barID)
     std::map<PhysicalBarKey, std::vector<PendingHit>> barGroups;
 
     // Bar-level hits: sum of all pixel energy in the same row/column per track
@@ -306,50 +323,90 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
         hit->SetFromPrimaryEMShower(hitID.fromPrimaryEMShower);
         hit->SetFromTau(hitID.fromTau);
 
-        const auto& sig = barSignalMap[hitID];
-        const G4double nPEMean = sig.attenuatedYield * kTransportEff * kQuantumEff;
-        const G4int rawPE = (nPEMean > 0.) ? static_cast<G4int>(CLHEP::RandPoisson::shoot(nPEMean)) : 0;
-        hit->SetPhotoelectrons(rawPE);
-        hit->SetHitTime(sig.earliestArrivalTime < std::numeric_limits<G4double>::max()
-                        ? sig.earliestArrivalTime + CLHEP::RandExponential::shoot(kDecayConstant)
-                        : -1.);
+        const auto sigIt = barSignalMap.find(hitID);
+        const G4double trackPEMean = (sigIt != barSignalMap.end())
+                                         ? (sigIt->second.attenuatedYield * kTransportEff * kQuantumEff)
+                                         : 0.;
+        hit->SetPhotoelectrons(0);
+        hit->SetHitTime(-1.);
 
-        barGroups[{hitID.panelID, hitID.isHorizontal ? 1 : 0, hitID.barID}].push_back({hit, rawPE});
+        barGroups[{hitID.panelID, hitID.isHorizontal ? 1 : 0, hitID.barID}].push_back({hit, trackPEMean});
         fHitsCollection->insert(hit);
     }
 
-    // Apply physical bar-level SiPM microcell occupancy saturation across all tracks in the same bar
-    if (sSiPMNumPixels > 0.0) {
-        for (auto& [barKey, vec] : barGroups) {
-            long long totalRaw = 0;
-            for (const auto& ph : vec) totalRaw += ph.rawPE;
-            if (totalRaw <= 0) continue;
-            const double satMean = sSiPMNumPixels * (1.0 - std::exp(-static_cast<double>(totalRaw) / sSiPMNumPixels));
-            const long long totalSat = std::max(0LL, static_cast<long long>(std::llround(satMean)));
-            if (totalSat == totalRaw) continue;
+    // Physical bar-channel PE generation, SiPM microcell saturation, and threshold-crossing time.
+    // Computed purely from time-binned physical deposits (barPulseMap) so channel PE and timing
+    // are 100% invariant to truth trackID grouping and 0-PE records never carry positive timestamps.
+    const int kKeepTop = std::max(8, sSiPMTimeThrPE + 2);
+    for (auto& [barKey, vec] : barGroups) {
+        long long totalRaw = 0;
+        std::vector<G4double> earliestPE;
+        earliestPE.reserve(32);
 
-            // Apportion integer saturated PEs across track records via largest-remainder rounding
-            long long assigned = 0;
-            std::vector<std::pair<double, std::size_t>> remainders;
-            remainders.reserve(vec.size());
-            std::vector<G4int> alloc(vec.size(), 0);
-            for (std::size_t idx = 0; idx < vec.size(); ++idx) {
-                const double exact = (static_cast<double>(vec[idx].rawPE) * static_cast<double>(totalSat))
-                                     / static_cast<double>(totalRaw);
-                const auto fl = static_cast<long long>(std::floor(exact));
-                alloc[idx] = static_cast<G4int>(fl);
-                assigned += fl;
-                remainders.emplace_back(exact - static_cast<double>(fl), idx);
+        const auto pIt = barPulseMap.find(barKey);
+        if (pIt != barPulseMap.end()) {
+            for (const auto& [timeBinPs, peMean] : pIt->second) {
+                if (peMean <= 0.) continue;
+                const long long k = static_cast<long long>(CLHEP::RandPoisson::shoot(peMean));
+                if (k <= 0) continue;
+                totalRaw += k;
+                // Exact Renyi order-statistics sampling for the earliest m of k i.i.d. Exp(kDecayConstant)
+                const int m = static_cast<int>(std::min<long long>(k, kKeepTop));
+                G4double tOrd = static_cast<G4double>(timeBinPs) * (0.001 * ns);
+                for (int r = 0; r < m; ++r) {
+                    tOrd += CLHEP::RandExponential::shoot(kDecayConstant / static_cast<double>(k - r));
+                    earliestPE.push_back(tOrd);
+                }
             }
-            std::sort(remainders.begin(), remainders.end(),
-                      [](const auto& a, const auto& b) { return a.first > b.first; });
-            long long rem = totalSat - assigned;
-            for (std::size_t k = 0; k < remainders.size() && rem > 0; ++k, --rem) {
-                alloc[remainders[k].second] += 1;
-            }
-            for (std::size_t idx = 0; idx < vec.size(); ++idx) {
-                vec[idx].hit->SetPhotoelectrons(alloc[idx]);
-            }
+        }
+
+        if (totalRaw <= 0) {
+            continue;
+        }
+
+        long long totalSat = totalRaw;
+        if (sSiPMNumPixels > 0.0) {
+            const double satMean = sSiPMNumPixels * (1.0 - std::exp(-static_cast<double>(totalRaw) / sSiPMNumPixels));
+            totalSat = std::max(0LL, static_cast<long long>(std::llround(satMean)));
+        }
+        if (totalSat <= 0) {
+            continue;
+        }
+
+        G4double barTime = -1.0;
+        if (totalSat >= sSiPMTimeThrPE && static_cast<int>(earliestPE.size()) >= sSiPMTimeThrPE) {
+            std::sort(earliestPE.begin(), earliestPE.end());
+            const G4double tCross = earliestPE[static_cast<std::size_t>(sSiPMTimeThrPE - 1)];
+            const G4double jitter = (sSiPMTimeJitter > 0.0) ? CLHEP::RandGauss::shoot(0.0, sSiPMTimeJitter) : 0.0;
+            barTime = std::max(0.0, tCross + jitter);
+        }
+
+        // Apportion integer saturated PEs across track records via largest-remainder rounding
+        double sumMean = 0.0;
+        for (const auto& ph : vec) sumMean += std::max(0.0, ph.trackPEMean);
+        long long assigned = 0;
+        std::vector<std::pair<double, std::size_t>> remainders;
+        remainders.reserve(vec.size());
+        std::vector<G4int> alloc(vec.size(), 0);
+        for (std::size_t idx = 0; idx < vec.size(); ++idx) {
+            const double weight = (sumMean > 0.0)
+                                      ? (std::max(0.0, vec[idx].trackPEMean) / sumMean)
+                                      : (1.0 / static_cast<double>(vec.size()));
+            const double exact = weight * static_cast<double>(totalSat);
+            const auto fl = static_cast<long long>(std::floor(exact));
+            alloc[idx] = static_cast<G4int>(fl);
+            assigned += fl;
+            remainders.emplace_back(exact - static_cast<double>(fl), idx);
+        }
+        std::sort(remainders.begin(), remainders.end(),
+                  [](const auto& a, const auto& b) { return a.first > b.first; });
+        long long rem = totalSat - assigned;
+        for (std::size_t k = 0; k < remainders.size() && rem > 0; ++k, --rem) {
+            alloc[remainders[k].second] += 1;
+        }
+        for (std::size_t idx = 0; idx < vec.size(); ++idx) {
+            vec[idx].hit->SetPhotoelectrons(alloc[idx]);
+            vec[idx].hit->SetHitTime((alloc[idx] > 0 && barTime >= 0.0) ? barTime : -1.0);
         }
     }
 
@@ -379,6 +436,7 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
     pixelEnergyMap.clear();
     pixelFromMuonMap.clear();
     barSignalMap.clear();
+    barPulseMap.clear();
 
     if(verboseLevel > 1) {
         std::size_t nofHits = fHitsCollection->entries();

@@ -33,6 +33,10 @@ struct GeneratorVertexMetadata
   double y = -1.0;   ///< inelasticity
   double W = -1.0;   ///< hadronic invariant mass
 
+  std::string vtxMatName = "unknown";  ///< G4Navigator material name at primary vertex
+  std::string vtxVolName = "unknown";  ///< G4Navigator physical volume name at primary vertex
+  int vtxMatZ = -1;                    ///< Dominant atomic number Z of G4Navigator vertex material
+
 };
 
 #endif

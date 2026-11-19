@@ -109,6 +109,9 @@ void AnalysisManager::bookEvtTree()
   fEvt->Branch("xBj", &xBj, "xBj/D");
   fEvt->Branch("y", &y, "y/D");
   fEvt->Branch("W", &W, "W/D");
+  fEvt->Branch("vtxMatName", &vtxMatName);
+  fEvt->Branch("vtxVolName", &vtxVolName);
+  fEvt->Branch("vtxMatZ", &vtxMatZ, "vtxMatZ/I");
 }
 
 void AnalysisManager::bookPrimTree()
@@ -554,6 +557,9 @@ void AnalysisManager::FillEventTree(const G4Event *event)
     xBj = metadata[i].xBj;
     y = metadata[i].y; 
     W = metadata[i].W; 
+    vtxMatName = metadata[i].vtxMatName;
+    vtxVolName = metadata[i].vtxVolName;
+    vtxMatZ = metadata[i].vtxMatZ;
 
     fEvt->Fill();
   }
