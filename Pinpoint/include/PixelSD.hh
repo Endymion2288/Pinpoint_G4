@@ -5,6 +5,7 @@
 #include "G4VSensitiveDetector.hh"
 #include "G4SystemOfUnits.hh"
 #include <map>
+#include <unordered_map>
 #include <vector>
 
 class G4Step;

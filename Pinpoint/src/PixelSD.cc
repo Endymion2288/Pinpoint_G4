@@ -182,6 +182,11 @@ void PixelHitAccumulator::FillHitCollection(PixelHitsCollection* hitCollection) 
     const char* env = std::getenv("PINPOINT_PIXEL_NOISE_E");
     return env ? std::max(0.0, std::atof(env)) : 10.0;
   })();
+  // Optional per-pixel-per-event fake/dark-noise firing rate (Stage 324-10; default 0.0)
+  static const G4double sDarkHitRate = ([]() {
+    const char* env = std::getenv("PINPOINT_PIXEL_DARK_RATE");
+    return env ? std::clamp(std::atof(env), 0.0, 1e-3) : 0.0;
+  })();
 
   for (size_t i = 0; i < fPixelHits.size(); ++i) {
     G4double nElectrons = fPixelHits[i]->GetEnergyDeposit() / fEdepThreshold;
@@ -195,6 +200,27 @@ void PixelHitAccumulator::FillHitCollection(PixelHitsCollection* hitCollection) 
     }
 
     hitCollection->insert(fPixelHits[i]);
+  }
+
+  if (sDarkHitRate > 0.0) {
+    const double meanPerLayer = sDarkHitRate * static_cast<double>(fTotalPixelsPerLayer);
+    for (G4int layerID = 0; layerID < fNLayers; ++layerID) {
+      const long nFake = CLHEP::RandPoisson::shoot(meanPerLayer);
+      for (long k = 0; k < nFake; ++k) {
+        const G4int r = static_cast<G4int>(G4UniformRand() * fNPixelsY);
+        const G4int c = static_cast<G4int>(G4UniformRand() * fNPixelsX);
+        if (r < 0 || r >= fNPixelsY || c < 0 || c >= fNPixelsX) continue;
+        const std::uint64_t uid =
+          static_cast<std::uint64_t>(layerID) * fTotalPixelsPerLayer +
+          static_cast<std::uint64_t>(r)       * fNPixelsX +
+          static_cast<std::uint64_t>(c);
+        if (fUIDToHitIndex.find(uid) != fUIDToHitIndex.end()) continue;
+        hitCollection->insert(new PixelHit(
+          sThrElectrons * fEdepThreshold, r, c, layerID,
+          -1, -1, 0, false, false, false, false
+        ));
+      }
+    }
   }
 }
 

@@ -261,13 +261,21 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
         << " (Z=" << vtxMatZ << ") != G4_W (Z=74) with PINPOINT_REQUIRE_W_MATERIAL=1";
     G4Exception("GFaserGenerator::GeneratePrimaries", "VertexMaterialMismatch", FatalException, msg);
   }
-  const int pdgZ = (fTgtPdg >= 1000000000) ? ((fTgtPdg / 10000) % 1000) : fTgtZ;
-  if (sRequireWTarget && (fTgtZ != 74 || pdgZ != 74)) {
-    G4ExceptionDescription msg;
-    msg << "Event " << fCurrentEvent << " generator target Z=" << fTgtZ
-        << " (tgtPDG=" << fTgtPdg << ", pdgZ=" << pdgZ
-        << ") != 74 (tungsten) with PINPOINT_REQUIRE_W_TARGET=1";
-    G4Exception("GFaserGenerator::GeneratePrimaries", "GeneratorTargetMismatch", FatalException, msg);
+  if (sRequireWTarget) {
+    // Stage 324-15 fix: require a genuine PDG nuclear ion code (10LZZZAAAI) for tungsten
+    // so non-ion PDGs (e.g. free proton 2212 with mislabeled Z=74) or Z/A mismatches are rejected.
+    const bool isIonPdg = (fTgtPdg >= 1000000000 && fTgtPdg < 1100000000);
+    const int pdgZ = isIonPdg ? ((fTgtPdg / 10000) % 1000) : -1;
+    const int pdgA = isIonPdg ? ((fTgtPdg / 10) % 1000) : -1;
+    const bool isValidW = isIonPdg && (pdgZ == 74) && (fTgtZ == 74) &&
+                          (pdgA == fTgtA) && (pdgA >= 180) && (pdgA <= 186);
+    if (!isValidW) {
+      G4ExceptionDescription msg;
+      msg << "Event " << fCurrentEvent << " generator target rejected with PINPOINT_REQUIRE_W_TARGET=1: "
+          << "tgtPDG=" << fTgtPdg << " (isIon=" << isIonPdg << ", pdgZ=" << pdgZ << ", pdgA=" << pdgA
+          << "), declared Z=" << fTgtZ << ", A=" << fTgtA << " (expected natural W ion 1000741800..1000741860)";
+      G4Exception("GFaserGenerator::GeneratePrimaries", "GeneratorTargetMismatch", FatalException, msg);
+    }
   }
 
   G4PrimaryVertex* vertex = new G4PrimaryVertex(vertexPosition, 0.);
