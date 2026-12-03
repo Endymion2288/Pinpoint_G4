@@ -179,7 +179,7 @@ void DetectorConstruction::ConstructScintillatorPanelLVs()
 {
   G4NistManager* nist = G4NistManager::Instance();
   G4Material* air = nist->FindOrBuildMaterial("G4_AIR");
-  G4bool checkOverlaps = true;
+  G4bool checkOverlaps = fCheckOverlaps;
 
   ConstructScintillatorBarLVs();
 
@@ -297,12 +297,11 @@ void DetectorConstruction::ConstructPixelModuleLV()
 
   // Ensure that the subcomponents are constructed before placing them
   ConstructAlWallLV();
-  ConstructScintillatorBarLVs();
   ConstructTungstenPlateLV();
   ConstructPixelSensorLV();
   fPixelLayerLV = fPixelSensorLV; // Store the sensitive silicon LV for SD attachment and true-position bookkeeping (was previously left uninitialized)
   ConstructAlCoolingPlateLV();
-  ConstructScintillatorPanelLVs();
+  ConstructScintillatorPanelLVs(); // constructs ScintillatorVertLV / ScintillatorHorizLV once
   scintLVs.push_back(fScintillatorVertLV);  // Register the shared scintillator bar LVs for SD attachment in ConstructSDandField()
   scintLVs.push_back(fScintillatorHorizLV); // (was never populated after the switch to shared vert/horiz bar LVs -> no scintillator hits)
 

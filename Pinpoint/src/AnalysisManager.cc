@@ -1,3 +1,4 @@
+#include <cmath>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -32,8 +33,12 @@
 #include "reco/Barcode.hh"
 #include "FPFParticle.hh"
 #include "PixelHit.hh"
+#include "PixelSD.hh"
 #include "ScintHit.hh"
+#include "ScintSD.hh"
+#include "PinpointDigiRNG.hh"
 #include "FaserHit.hh"
+#include "G4Material.hh"
 
 
 //---------------------------------------------------------------------
@@ -206,6 +211,45 @@ void AnalysisManager::bookGeomTree()
   fGeom->Branch("scint_bar_Ycenter",      &scintBarCenterY);
 }
 
+void AnalysisManager::bookSimMetaTree()
+{
+  fFile->cd();
+  fSimMetaTree = new TTree("sim_meta", "Simulation and digitization provenance metadata");
+  fSimMetaTree->Branch("schema_version",       &fMetaSchemaVersion,     "schema_version/I");
+  fSimMetaTree->Branch("g4_git_sha",           &fMetaGitSha);
+  fSimMetaTree->Branch("digi_rng_mode",        &fMetaDigiRngMode);
+  fSimMetaTree->Branch("digi_run_seed",        &fMetaDigiRunSeed,       "digi_run_seed/l");
+  fSimMetaTree->Branch("g4_init_seed0",        &fMetaG4InitSeed0,       "g4_init_seed0/L");
+  fSimMetaTree->Branch("g4_init_seed1",        &fMetaG4InitSeed1,       "g4_init_seed1/L");
+  fSimMetaTree->Branch("g4_init_seed_idx",     &fMetaG4InitSeedIdx,     "g4_init_seed_idx/L");
+  fSimMetaTree->Branch("birks_enabled",        &fMetaBirksEnabled,      "birks_enabled/I");
+  fSimMetaTree->Branch("birks_kb_mm_per_mev",  &fMetaBirksKb,           "birks_kb_mm_per_mev/D");
+  fSimMetaTree->Branch("sipm_saturated_in_g4", &fMetaSiPMSaturatedInG4, "sipm_saturated_in_g4/I");
+  fSimMetaTree->Branch("sipm_npix",            &fMetaSiPMNPix,          "sipm_npix/D");
+  fSimMetaTree->Branch("sat_model",            &fMetaSatModel);
+  fSimMetaTree->Branch("timing_model",         &fMetaTimingModel);
+  fSimMetaTree->Branch("time_thr_pe",          &fMetaTimeThrPE,         "time_thr_pe/I");
+  fSimMetaTree->Branch("time_jitter_ns",       &fMetaTimeJitterNs,      "time_jitter_ns/D");
+  fSimMetaTree->Branch("time_clamped_zero",    &fMetaTimeClampedZero,   "time_clamped_zero/I");
+  fSimMetaTree->Branch("time_sentinel_ns",     &fMetaTimeSentinelNs,    "time_sentinel_ns/D");
+  fSimMetaTree->Branch("adc_gate_ns",          &fMetaADCGateNs,         "adc_gate_ns/D");
+  fSimMetaTree->Branch("adc_gate_mode",        &fMetaADCGateMode);
+  fSimMetaTree->Branch("step_pos_mode",        &fMetaStepPosMode);
+  fSimMetaTree->Branch("neutral_mode",         &fMetaNeutralMode);
+  fSimMetaTree->Branch("readout_ends",         &fMetaReadoutEnds,       "readout_ends/I");
+  fSimMetaTree->Branch("light_yield_per_mev",  &fMetaLightYieldPerMeV,  "light_yield_per_mev/D");
+  fSimMetaTree->Branch("atten_len_cm",         &fMetaAttenLenCm,        "atten_len_cm/D");
+  fSimMetaTree->Branch("transport_eff",        &fMetaTransportEff,      "transport_eff/D");
+  fSimMetaTree->Branch("quantum_eff",          &fMetaQuantumEff,        "quantum_eff/D");
+  fSimMetaTree->Branch("group_vel_mm_per_ns",  &fMetaGroupVelMmPerNs,   "group_vel_mm_per_ns/D");
+  fSimMetaTree->Branch("tau_decay_ns",         &fMetaTauDecayNs,        "tau_decay_ns/D");
+  fSimMetaTree->Branch("tau_rise_ns",          &fMetaTauRiseNs,         "tau_rise_ns/D");
+  fSimMetaTree->Branch("pixel_diffusion_um",   &fMetaPixelDiffusionUm,  "pixel_diffusion_um/D");
+  fSimMetaTree->Branch("pixel_thr_e",          &fMetaPixelThrE,         "pixel_thr_e/D");
+  fSimMetaTree->Branch("pixel_noise_e",        &fMetaPixelNoiseE,       "pixel_noise_e/D");
+  fSimMetaTree->Branch("pixel_dark_rate",      &fMetaPixelDarkRate,     "pixel_dark_rate/D");
+}
+
 
 
 //---------------------------------------------------------------------
@@ -369,6 +413,7 @@ void AnalysisManager::BeginOfRun()
   bookEvtTree();
   bookPrimTree();
   bookGeomTree();
+  bookSimMetaTree();
   if (fSaveTrack) bookTrkTree();
   bookTauTree();
   bookCharmTree();
@@ -393,6 +438,10 @@ void AnalysisManager::EndOfRun()
   fCharmTree->Write();
   FillGeomTree();
   fGeom->Write();
+  if (fSimMetaTree) {
+    FillSimMetaTree();
+    fSimMetaTree->Write();
+  }
   if (fSaveTrack) fTrk->Write();
 
   fFile->cd(fHits->GetName());
@@ -405,6 +454,18 @@ void AnalysisManager::EndOfRun()
   fFile->cd(); // go back to top
 
   fFile->Close();
+  fEvt = nullptr;
+  fTrk = nullptr;
+  fPrim = nullptr;
+  fGeom = nullptr;
+  fSimMetaTree = nullptr;
+  fTauTree = nullptr;
+  fCharmTree = nullptr;
+  fHits = nullptr;
+  fPixelHitsTree = nullptr;
+  fScintTree = nullptr;
+  fScintPixelTree = nullptr;
+  fFaserHitsTree = nullptr;
 }
 
 //---------------------------------------------------------------------
@@ -751,6 +812,72 @@ void AnalysisManager::FillGeomTree()
   scintBarCenterY = det->GetScintBarCenterY();
 
   fGeom->Fill();
+}
+
+void AnalysisManager::FillSimMetaTree()
+{
+  const auto& scfg = ScintillatorSD::GetConfig();
+  const auto& pcfg = PixelHitAccumulator::GetConfig();
+  const auto  seedState = pinpoint_digi::GetRunSeedState();
+
+  fMetaSchemaVersion = 1;
+#ifdef PINPOINT_GIT_SHA
+  fMetaGitSha = PINPOINT_GIT_SHA;
+#else
+  fMetaGitSha = "unknown";
+#endif
+  fMetaDigiRngMode   = "philox4x32_10";
+  fMetaDigiRunSeed   = static_cast<ULong64_t>(seedState.digiRunSeed);
+  fMetaG4InitSeed0   = static_cast<Long64_t>(seedState.initSeed0);
+  fMetaG4InitSeed1   = static_cast<Long64_t>(seedState.initSeed1);
+  fMetaG4InitSeedIdx = static_cast<Long64_t>(seedState.initSeedIdx);
+
+  fMetaBirksEnabled = scfg.disableBirks ? 0 : 1;
+  fMetaBirksKb = 0.126;
+  if (const G4Material* scintMat = G4Material::GetMaterial("G4_PLASTIC_SC_VINYLTOLUENE", false)) {
+    if (const auto* ion = scintMat->GetIonisation()) {
+      fMetaBirksKb = ion->GetBirksConstant() / (mm / MeV);
+    }
+  }
+
+  const bool sipmSatEnabled = std::isfinite(scfg.sipmNPix) && (scfg.sipmNPix >= 1.0) && (scfg.sipmNPix < 1.0e18);
+  fMetaSiPMNPix = scfg.sipmNPix;
+  fMetaSiPMSaturatedInG4 = sipmSatEnabled ? 1 : 0;
+  if (!sipmSatEnabled) {
+    fMetaSatModel = "none";
+  } else if (scfg.deterministicSat) {
+    fMetaSatModel = "deterministic";
+  } else {
+    fMetaSatModel = "cond_occupancy";
+  }
+
+  fMetaTimingModel     = "bar_renyi_1ps_single_exp";
+  fMetaTimeThrPE       = scfg.timeThrPE;
+  fMetaTimeJitterNs    = scfg.ttsNs;
+  fMetaTimeClampedZero = 0;
+  fMetaTimeSentinelNs  = ScintDigitizerConfig::kInvalidHitTime / ns;
+  fMetaADCGateNs       = scfg.adcGateNs;
+  fMetaADCGateMode     = (std::isfinite(scfg.adcGateNs) && scfg.adcGateNs > 0.0)
+                           ? "relative_event_prompt"
+                           : "disabled";
+  fMetaStepPosMode     = "midpoint_clamped";
+  fMetaNeutralMode     = "charged_plus_gamma";
+  fMetaReadoutEnds     = 1;
+
+  fMetaLightYieldPerMeV = ScintDigitizerConfig::kLightYield * MeV;
+  fMetaAttenLenCm       = ScintDigitizerConfig::kAttenuationLength / cm;
+  fMetaTransportEff     = ScintDigitizerConfig::kTransportEff;
+  fMetaQuantumEff       = ScintDigitizerConfig::kQuantumEff;
+  fMetaGroupVelMmPerNs  = ScintDigitizerConfig::kGroupVelocity / (mm / ns);
+  fMetaTauDecayNs       = ScintDigitizerConfig::kDecayConstant / ns;
+  fMetaTauRiseNs        = ScintDigitizerConfig::kRiseConstant / ns;
+
+  fMetaPixelDiffusionUm = pcfg.diffusionUm;
+  fMetaPixelThrE        = pcfg.thrElectrons;
+  fMetaPixelNoiseE      = pcfg.noiseElectrons;
+  fMetaPixelDarkRate    = pcfg.darkHitRate;
+
+  fSimMetaTree->Fill();
 }
 
 //---------------------------------------------------------------------

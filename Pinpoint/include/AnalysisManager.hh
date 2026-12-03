@@ -53,6 +53,7 @@ class AnalysisManager {
     void bookTrkTree();
     void bookPrimTree();
     void bookGeomTree();
+    void bookSimMetaTree();
     void bookHitsTrees();
     void bookScintTrees();
     void bookFaserTree();
@@ -63,6 +64,7 @@ class AnalysisManager {
     void FillPrimariesTree(const G4Event* event);
     void FillTrajectoriesTree(const G4Event* event);
     void FillGeomTree();
+    void FillSimMetaTree();
     void FillHitsOutput();
     void FillScintOutput();
     void FillFaserOutput();
@@ -92,6 +94,7 @@ class AnalysisManager {
     TTree*   fTrk;
     TTree*   fPrim;
     TTree*   fGeom;
+    TTree*   fSimMetaTree = nullptr;
     TTree*   fTauTree;
     TTree*   fCharmTree;
 
@@ -310,6 +313,42 @@ class AnalysisManager {
     double fPythiaPx;
     double fPythiaPy;
     double fPythiaPz;
+
+    //----------------------------------------------------
+    // Output variables for sim_meta provenance tree (top-level, 1 entry/run)
+    Int_t       fMetaSchemaVersion{1};
+    std::string fMetaGitSha;
+    std::string fMetaDigiRngMode;
+    ULong64_t   fMetaDigiRunSeed{0};
+    Long64_t    fMetaG4InitSeed0{0};
+    Long64_t    fMetaG4InitSeed1{0};
+    Long64_t    fMetaG4InitSeedIdx{0};
+    Int_t       fMetaBirksEnabled{1};
+    Double_t    fMetaBirksKb{0.126};
+    Int_t       fMetaSiPMSaturatedInG4{1};
+    Double_t    fMetaSiPMNPix{14400.0};
+    std::string fMetaSatModel;
+    std::string fMetaTimingModel;
+    Int_t       fMetaTimeThrPE{3};
+    Double_t    fMetaTimeJitterNs{0.15};
+    Int_t       fMetaTimeClampedZero{0};
+    Double_t    fMetaTimeSentinelNs{-999.0};
+    Double_t    fMetaADCGateNs{100.0};
+    std::string fMetaADCGateMode;
+    std::string fMetaStepPosMode;
+    std::string fMetaNeutralMode;
+    Int_t       fMetaReadoutEnds{1};
+    Double_t    fMetaLightYieldPerMeV{10000.0};
+    Double_t    fMetaAttenLenCm{380.0};
+    Double_t    fMetaTransportEff{0.10};
+    Double_t    fMetaQuantumEff{0.40};
+    Double_t    fMetaGroupVelMmPerNs{189.742};
+    Double_t    fMetaTauDecayNs{2.1};
+    Double_t    fMetaTauRiseNs{0.0};
+    Double_t    fMetaPixelDiffusionUm{3.0};
+    Double_t    fMetaPixelThrE{100.0};
+    Double_t    fMetaPixelNoiseE{10.0};
+    Double_t    fMetaPixelDarkRate{0.0};
   };
 
 #endif

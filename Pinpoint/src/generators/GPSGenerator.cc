@@ -14,6 +14,12 @@ GPSGenerator::GPSGenerator()
   fMessenger = nullptr; // rely on standard /gps/ directory
 
   fGPS = new G4GeneralParticleSource();
+  if (fGPS->GetNumberofSource() == 0) {
+    fGPS->AddaSource(1.0);
+  }
+  // Re-bind G4GeneralParticleSourceMessenger::fParticleGun to source 0 (Geant4 11.3.0
+  // onlyOnce guard is not reset after ~G4GeneralParticleSource() destroys the messenger).
+  fGPS->SetCurrentSourceto(0);
 
   // set GPS default values, 
   // this are usually overriden in macro
@@ -22,20 +28,10 @@ GPSGenerator::GPSGenerator()
   fGPS->SetParticleDefinition(myParticle);
   fGPS->GetCurrentSource()->GetEneDist()->SetMonoEnergy(5*GeV);  // kinetic energy
   fGPS->GetCurrentSource()->GetAngDist()->SetParticleMomentumDirection(G4ThreeVector(0,0,1));
-  G4long seeds[2];
-  time_t systime = time(NULL);
-  seeds[0] = (G4long) systime;
-  seeds[1] = (G4long) (systime*G4UniformRand());
-  G4Random::setTheSeeds(seeds);
-  G4Random::showEngineStatus();
-  G4double x0 = G4UniformRand();
-  G4double y0 = G4UniformRand();
-  G4double z0 = G4UniformRand();
-  x0 = 0*mm;
-  y0 = 0*mm;
-  z0 = 0*m;
+  // Do not clobber Geant4's global RNG seeds with time(NULL) here (audit H4):
+  // macro /random/setSeeds must be honored regardless of command ordering.
   fGPS->GetCurrentSource()->GetPosDist()->SetPosDisType("Point");
-  fGPS->GetCurrentSource()->GetPosDist()->SetCentreCoords(G4ThreeVector(x0, y0, z0));
+  fGPS->GetCurrentSource()->GetPosDist()->SetCentreCoords(G4ThreeVector(0., 0., 0.));
 
 }
 

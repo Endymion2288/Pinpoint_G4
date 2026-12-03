@@ -13,10 +13,25 @@
 #include "G4Event.hh"
 #include "TrackInformation.hh"
 #include "DetectorConstruction.hh"
-#include "Randomize.hh"
+#include "PinpointDigiRNG.hh"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <unordered_set>
+
+const PixelDigitizerConfig& PixelHitAccumulator::GetConfig()
+{
+  static const PixelDigitizerConfig cfg = ([]() {
+    PixelDigitizerConfig c;
+    c.diffusionUm    = std::max(0.0, pinpoint_digi::parse_env_double("PINPOINT_PIXEL_DIFFUSION_UM", c.diffusionUm));
+    c.thrElectrons   = std::max(1.0, pinpoint_digi::parse_env_double("PINPOINT_PIXEL_THR_E", c.thrElectrons));
+    c.noiseElectrons = std::max(0.0, pinpoint_digi::parse_env_double("PINPOINT_PIXEL_NOISE_E", c.noiseElectrons));
+    c.darkHitRate    = std::clamp(pinpoint_digi::parse_env_double("PINPOINT_PIXEL_DARK_RATE", c.darkHitRate), 0.0, 1e-3);
+    return c;
+  })();
+  return cfg;
+}
 
 void PixelHitAccumulator::Clear()
 {
@@ -48,7 +63,7 @@ PixelHitAccumulator::PixelHitAccumulator()
   fPixelHeight = det->GetPixelHeight();
   fDetWidth = det->GetPixelDetectorWidth();
   fDetHeight = det->GetPixelDetectorHeight();
-  fTotalPixelsPerLayer = fNPixelsX * fNPixelsY;
+  fTotalPixelsPerLayer = static_cast<std::uint64_t>(fNPixelsX) * static_cast<std::uint64_t>(fNPixelsY);
   Init();
 }
 
@@ -113,11 +128,7 @@ G4bool PixelHitAccumulator::AddHit(G4Step* step)
 
   // Thin-silicon (10 um ITS3 MOSAIX) lateral charge diffusion across 3x3 pixel neighborhood.
   // Default sigma_diff = 3.0 um; set PINPOINT_PIXEL_DIFFUSION_UM=0 to disable diffusion.
-  static const G4double sDiffusionSigma = ([]() {
-    const char* env = std::getenv("PINPOINT_PIXEL_DIFFUSION_UM");
-    const double umVal = env ? std::max(0.0, std::atof(env)) : 3.0;
-    return umVal * um;
-  })();
+  const G4double sDiffusionSigma = GetConfig().diffusionUm * um;
 
   auto depositPixel = [&](G4int c, G4int r, G4double dE) {
     if (c < 0 || c >= fNPixelsX || r < 0 || r >= fNPixelsY || dE <= 0.) return;
@@ -172,26 +183,31 @@ G4bool PixelHitAccumulator::AddHit(G4Step* step)
   return true;
 }
 
-void PixelHitAccumulator::FillHitCollection(PixelHitsCollection* hitCollection) const
+void PixelHitAccumulator::FillHitCollection(PixelHitsCollection* hitCollection, std::uint64_t eventID) const
 {
-  static const G4double sThrElectrons = ([]() {
-    const char* env = std::getenv("PINPOINT_PIXEL_THR_E");
-    return env ? std::max(1.0, std::atof(env)) : 100.0;
-  })();
-  static const G4double sNoiseElectrons = ([]() {
-    const char* env = std::getenv("PINPOINT_PIXEL_NOISE_E");
-    return env ? std::max(0.0, std::atof(env)) : 10.0;
-  })();
-  // Optional per-pixel-per-event fake/dark-noise firing rate (Stage 324-10; default 0.0)
-  static const G4double sDarkHitRate = ([]() {
-    const char* env = std::getenv("PINPOINT_PIXEL_DARK_RATE");
-    return env ? std::clamp(std::atof(env), 0.0, 1e-3) : 0.0;
-  })();
+  const auto& cfg = GetConfig();
+  const G4double sThrElectrons   = cfg.thrElectrons;
+  const G4double sNoiseElectrons = cfg.noiseElectrons;
+  const G4double sDarkHitRate    = cfg.darkHitRate;
+
+  // Isolated stateless Philox4x32-10 PRNG keyed by (runSeed, eventID) with disjoint
+  // pixel domain salt 0x50495845 ("PIXE") and stream tags 101/102/103 (audit D-01).
+  constexpr uint32_t kPixelDomainSalt = 0x50495845u;
+  const auto [evK0, evK1] = pinpoint_digi::make_event_key(pinpoint_digi::GetRunDigitizationSeed(), eventID);
 
   for (size_t i = 0; i < fPixelHits.size(); ++i) {
     G4double nElectrons = fPixelHits[i]->GetEnergyDeposit() / fEdepThreshold;
     if (sNoiseElectrons > 0.0) {
-      nElectrons += CLHEP::RandGauss::shoot(0.0, sNoiseElectrons);
+      const std::uint64_t uid =
+        static_cast<std::uint64_t>(fPixelHits[i]->GetLayerID()) * fTotalPixelsPerLayer +
+        static_cast<std::uint64_t>(fPixelHits[i]->GetRowID())   * fNPixelsX +
+        static_cast<std::uint64_t>(fPixelHits[i]->GetColID());
+      pinpoint_digi::PhiloxStream stNoise(
+        evK0, evK1,
+        static_cast<uint32_t>(uid >> 32) ^ kPixelDomainSalt,
+        101u,
+        static_cast<uint32_t>(uid & 0xFFFFFFFFULL));
+      nElectrons += stNoise.next_gauss(0.0, sNoiseElectrons);
     }
     if (nElectrons < sThrElectrons)
     {
@@ -205,16 +221,24 @@ void PixelHitAccumulator::FillHitCollection(PixelHitsCollection* hitCollection) 
   if (sDarkHitRate > 0.0) {
     const double meanPerLayer = sDarkHitRate * static_cast<double>(fTotalPixelsPerLayer);
     for (G4int layerID = 0; layerID < fNLayers; ++layerID) {
-      const long nFake = CLHEP::RandPoisson::shoot(meanPerLayer);
-      for (long k = 0; k < nFake; ++k) {
-        const G4int r = static_cast<G4int>(G4UniformRand() * fNPixelsY);
-        const G4int c = static_cast<G4int>(G4UniformRand() * fNPixelsX);
+      const uint32_t layerKey = static_cast<uint32_t>(layerID) ^ kPixelDomainSalt;
+      pinpoint_digi::PhiloxStream stPois(evK0, evK1, layerKey, 102u, 0u);
+      const long long nFake = stPois.next_poisson(meanPerLayer);
+      pinpoint_digi::PhiloxStream stPos(evK0, evK1, layerKey, 103u, 0u);
+      std::unordered_set<std::uint64_t> emittedDarkUIDs;
+      if (nFake > 0) {
+        emittedDarkUIDs.reserve(static_cast<std::size_t>(std::min<long long>(nFake, 1000000LL)));
+      }
+      for (long long k = 0; k < nFake; ++k) {
+        const G4int r = static_cast<G4int>(stPos.next_u01_open() * fNPixelsY);
+        const G4int c = static_cast<G4int>(stPos.next_u01_open() * fNPixelsX);
         if (r < 0 || r >= fNPixelsY || c < 0 || c >= fNPixelsX) continue;
         const std::uint64_t uid =
           static_cast<std::uint64_t>(layerID) * fTotalPixelsPerLayer +
           static_cast<std::uint64_t>(r)       * fNPixelsX +
           static_cast<std::uint64_t>(c);
         if (fUIDToHitIndex.find(uid) != fUIDToHitIndex.end()) continue;
+        if (!emittedDarkUIDs.insert(uid).second) continue;
         hitCollection->insert(new PixelHit(
           sThrElectrons * fEdepThreshold, r, c, layerID,
           -1, -1, 0, false, false, false, false
@@ -252,7 +276,9 @@ G4bool PixelSD::ProcessHits(G4Step* step, G4TouchableHistory* /*history*/)
 
 void PixelSD::EndOfEvent(G4HCofThisEvent* /*hce*/)
 {
-  fHitAccumulator.FillHitCollection(fHitsCollection);
+  const G4Event* evt = G4RunManager::GetRunManager()->GetCurrentEvent();
+  const std::uint64_t eventID = evt ? static_cast<std::uint64_t>(evt->GetEventID()) : 0ULL;
+  fHitAccumulator.FillHitCollection(fHitsCollection, eventID);
   fHitAccumulator.Clear();
 
   if (verboseLevel > 1) {

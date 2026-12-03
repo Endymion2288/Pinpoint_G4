@@ -37,6 +37,17 @@ void PrimaryGeneratorAction::SetGenerator(G4String name)
 {
   G4StrUtil::to_lower(name);
 
+  if (name == "gun" && dynamic_cast<GPSGenerator*>(fGenerator) != nullptr) {
+    // Reuse existing GPSGenerator to avoid tearing down Geant4's singleton
+    // G4GeneralParticleSourceData / G4GeneralParticleSourceMessenger state.
+    fInitialized = false;
+    return;
+  }
+
+  delete fGenerator;
+  fGenerator = nullptr;
+  fInitialized = false;
+
   if( name == "genie" )
     fGenerator = new GENIEGenerator();
   else if ( name == "gfaser" ) {

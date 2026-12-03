@@ -7,6 +7,7 @@
 #include "G4ThreeVector.hh"
 #include "G4Threading.hh"
 #include "G4LorentzVector.hh"
+#include <CLHEP/Units/SystemOfUnits.h>
 
 class ScintHit : public G4VHit
 {
@@ -101,7 +102,7 @@ private:
   G4bool fIsHorizontal = false;
 
   G4int fPhotoelectrons = -1;  // Poisson-smeared PE count at the SiPM; -1 = not computed (e.g. pixel-level hits)
-  G4double fHitTime = -1.;     // global time the pulse reaches the SiPM (ns); -1 = not computed
+  G4double fHitTime = -999.0 * CLHEP::ns;  // global time the pulse crosses discriminator; -999.0 ns = invalid/untriggered sentinel (audit D-03)
 
 };
 

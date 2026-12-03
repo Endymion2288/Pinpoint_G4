@@ -6,7 +6,37 @@ if(${CMAKE_VERSION} VERSION_LESS 3.12)
 endif()
 project(pinpoint)
 
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_BUILD_TYPE Release)
+
+find_package(Git QUIET)
+set(PINPOINT_GIT_SHA "unknown")
+if(GIT_FOUND)
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" rev-parse HEAD
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    OUTPUT_VARIABLE _pinpoint_git_sha
+    RESULT_VARIABLE _pinpoint_git_rc
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+  if(_pinpoint_git_rc EQUAL 0 AND NOT "${_pinpoint_git_sha}" STREQUAL "")
+    set(PINPOINT_GIT_SHA "${_pinpoint_git_sha}")
+    execute_process(
+      COMMAND "${GIT_EXECUTABLE}" status --porcelain
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      OUTPUT_VARIABLE _pinpoint_git_status
+      RESULT_VARIABLE _pinpoint_git_status_rc
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      ERROR_QUIET
+    )
+    if(_pinpoint_git_status_rc EQUAL 0 AND NOT "${_pinpoint_git_status}" STREQUAL "")
+      set(PINPOINT_GIT_SHA "${PINPOINT_GIT_SHA}-dirty")
+    endif()
+  endif()
+endif()
+message(STATUS "Pinpoint git SHA: ${PINPOINT_GIT_SHA}")
 
 ##----------------------------------------------------------------------------
 # Find Pythia8 (required package)
@@ -86,6 +116,7 @@ endforeach()
 # Add the executable, and link it to the Geant4 libraries
 #
 add_executable(pinpoint Pinpoint.cc ${sources})
+target_compile_definitions(pinpoint PRIVATE PINPOINT_GIT_SHA="${PINPOINT_GIT_SHA}")
 # add_compile_definitions(G4MULTITHREADED)
 
 target_link_libraries(pinpoint 

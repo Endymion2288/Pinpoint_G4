@@ -4,6 +4,7 @@
 #include "PixelHit.hh"
 #include "G4VSensitiveDetector.hh"
 #include "G4SystemOfUnits.hh"
+#include <cstdint>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -11,14 +12,24 @@
 class G4Step;
 class G4HCofThisEvent;
 
+// Single-source-of-truth pixel digitizer configuration shared with AnalysisManager (sim_meta)
+struct PixelDigitizerConfig {
+    double diffusionUm    = 3.0;
+    double thrElectrons   = 100.0;
+    double noiseElectrons = 10.0;
+    double darkHitRate    = 0.0;
+};
+
 class PixelHitAccumulator
 {
   public:
     PixelHitAccumulator();
     ~PixelHitAccumulator();
 
+    static const PixelDigitizerConfig& GetConfig();
+
     G4bool AddHit(G4Step* step);
-    void FillHitCollection(PixelHitsCollection* hitCollection) const;
+    void FillHitCollection(PixelHitsCollection* hitCollection, std::uint64_t eventID) const;
     void Init();
     void Clear();
 
@@ -39,7 +50,7 @@ class PixelHitAccumulator
     G4double fPixelHeight{0.0};
     G4double fDetWidth{0.0};
     G4double fDetHeight{0.0};
-    G4int fTotalPixelsPerLayer{0};
+    std::uint64_t fTotalPixelsPerLayer{0};
     
     G4int currentIndex{0};
 

@@ -65,7 +65,7 @@ class DetectorConstruction : public G4VUserDetectorConstruction
     void SetScintDetectorWidth(G4double width) { fScintDetectorWidth = width; }
     void SetScintBarWidth(G4double w) { fScintBarWidth = w; }
     void SetScintBarHeight(G4double h) { fScintBarHeight = h; }
-    void SetScintThickness(G4double t) { fScintThickness = t; }
+    void SetScintThickness(G4double t) { fScintThickness = t; fScintillatorThickness = t; }
     void SetNumScintLayers(G4int n) { fNumScintLayersPerModule = n; }
     // void SetMaxDetectorThickness(G4double t) { fMaxDetectorThickness = t; }
 

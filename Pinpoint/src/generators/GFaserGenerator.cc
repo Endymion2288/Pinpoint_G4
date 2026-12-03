@@ -124,17 +124,24 @@ void GFaserGenerator::LoadData()
 
 G4String GFaserGenerator::EncodeProcessName() const
 {
+  // Interaction & scattering type enums match Pinpoint/convertGHEPPinPoint.C:73-97
+  // (GENIE ScatteringType.h) and GENIEGenerator::EncodeProcessName() (audit H8).
   G4String process = "";
   if (fIsCc) process += "WeakCC";
   else if (fIsNc) process += "WeakNC";
+  else if (fIntType == 1) process += "EM";
 
-  if(fScatType == 2) process += " QE";
-  else if(fScatType == 5) process += " RES";
-  else if(fScatType == 4) process += " DIS";
-  else if(fScatType == 6) process += " COH";
-  else if(fScatType == 9) process += " IMD";
-  else if(fScatType == 11) process += " MEC";
-  else if(fScatType == 8) process += " nuELASTIC";
+  if      (fScatType == 1)  process += " QE";
+  else if (fScatType == 2)  process += " SingleKaon";
+  else if (fScatType == 3)  process += " DIS";
+  else if (fScatType == 4)  process += " RES";
+  else if (fScatType == 5)  process += " COH";
+  else if (fScatType == 6)  process += " DFR";
+  else if (fScatType == 7)  process += " nuELASTIC";
+  else if (fScatType == 8)  process += " IMD";
+  else if (fScatType == 9)  process += " AMNuGamma";
+  else if (fScatType == 10) process += " MEC";
+  else if (fScatType == 14) process += " IMDAnnihilation";
 
   return process;
 }
@@ -169,6 +176,11 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
     G4cout << "GeneratePrimaries from file " << fInputFileName << G4endl;
   }
 
+  if (!fGfaserTree) {
+    G4cerr << "** GFaser tree not loaded !! **" << G4endl;
+    return;
+  }
+
   if (fCurrentEvent >= fTotalEvents) {
     G4cerr << "** event index beyond range !! **" << G4endl;
     return;
@@ -201,7 +213,14 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
                << " (Vx=" << fVx * 100 << " cm, Vy=" << fVy * 100 << " cm"
                << " outside pixel area)" << G4endl;
       }
-      if (++fCurrentEvent >= fTotalEvents) {
+      ++fCurrentEvent;
+      if (fLastEvent >= 0 && fCurrentEvent > fLastEvent) {
+        G4cout << "fCurrentEvent " << fCurrentEvent
+               << " exceeds lastEvent " << fLastEvent << ". Aborting run." << G4endl;
+        G4RunManager::GetRunManager()->AbortRun(true);
+        return;
+      }
+      if (fCurrentEvent >= fTotalEvents) {
         G4cerr << "** No events within pixel area remain! **" << G4endl;
         return;
       }
@@ -366,7 +385,7 @@ G4bool GFaserGenerator::FindParticleDefinition(G4int const pdg, G4ParticleDefini
     }
   }
 
-  return true; //return good
+  return (particleDefinition != nullptr);
 }
 
 
@@ -393,8 +412,9 @@ G4double GFaserGenerator::GenerateRandomZVertex() const
   G4double z     = 0.;
   G4int    chosen = -1;
   for (size_t k = 0; k < centres.size(); ++k) {
-    if (u < cumul + thicknesses[k]) {
-      z      = (centres[k] - 0.5 * thicknesses[k]) + (u - cumul);
+    if (u < cumul + thicknesses[k] || k + 1 == centres.size()) {
+      const G4double localOffset = std::clamp(u - cumul, 0.0, thicknesses[k]);
+      z      = (centres[k] - 0.5 * thicknesses[k]) + localOffset;
       chosen = static_cast<G4int>(k);
       break;
     }
