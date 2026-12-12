@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -36,9 +37,11 @@
 #include "PixelSD.hh"
 #include "ScintHit.hh"
 #include "ScintSD.hh"
+#include "BirksStudyCollector.hh"
 #include "PinpointDigiRNG.hh"
 #include "FaserHit.hh"
 #include "G4Material.hh"
+#include "G4VUserPhysicsList.hh"
 
 
 //---------------------------------------------------------------------
@@ -248,6 +251,10 @@ void AnalysisManager::bookSimMetaTree()
   fSimMetaTree->Branch("pixel_thr_e",          &fMetaPixelThrE,         "pixel_thr_e/D");
   fSimMetaTree->Branch("pixel_noise_e",        &fMetaPixelNoiseE,       "pixel_noise_e/D");
   fSimMetaTree->Branch("pixel_dark_rate",      &fMetaPixelDarkRate,     "pixel_dark_rate/D");
+  fSimMetaTree->Branch("birks_study_enabled",  &fMetaBirksStudyEnabled, "birks_study_enabled/I");
+  fSimMetaTree->Branch("scint_max_step_mm",    &fMetaScintMaxStepMm,    "scint_max_step_mm/D");
+  fSimMetaTree->Branch("default_range_cut_mm", &fMetaDefaultRangeCutMm, "default_range_cut_mm/D");
+  fSimMetaTree->Branch("prompt_gate_ns",       &fMetaPromptGateNs,      "prompt_gate_ns/D");
 }
 
 
@@ -310,6 +317,7 @@ void AnalysisManager::bookScintTrees()
     fScintTree->Branch("parentID", &fScintParentID);
     fScintTree->Branch("pdg", &fScintPDG);
     fScintTree->Branch("edep", &fScintEdep);
+    fScintTree->Branch("visEdep", &fScintVisEdep);
     fScintTree->Branch("fromMuon", &fScintFromMuon);
     fScintTree->Branch("fromPrimaryLepton", &fScintFromPrimaryLepton);
     fScintTree->Branch("fromPrimaryEMShower", &fScintFromPrimaryEMShower);
@@ -408,19 +416,26 @@ void AnalysisManager::BeginOfRun()
 
   // Preparing output file
   fFile = new TFile(fFilename.c_str(), "RECREATE");
-  
+
+  const bool birksOnly = BirksStudyCollector::IsBirksOnlyOutput();
+
   // Booking common output trees
   bookEvtTree();
-  bookPrimTree();
   bookGeomTree();
   bookSimMetaTree();
-  if (fSaveTrack) bookTrkTree();
-  bookTauTree();
-  bookCharmTree();
+  if (BirksStudyCollector::IsEnabled()) {
+    BirksStudyCollector::GetInstance()->BeginOfRun(fFile);
+  }
+  if (!birksOnly) {
+    bookPrimTree();
+    if (fSaveTrack) bookTrkTree();
+    bookTauTree();
+    bookCharmTree();
 
-  bookHitsTrees();
-  bookScintTrees();
-  bookFaserTree();
+    bookHitsTrees();
+    bookScintTrees();
+    bookFaserTree();
+  }
 
 }
 
@@ -432,23 +447,31 @@ void AnalysisManager::EndOfRun()
   G4cout << "Run has ended, closing output" << G4endl;
   // save common trees at the top of the output file
   fFile->cd();
-  fEvt->Write();
-  fPrim->Write();
-  fTauTree->Write();
-  fCharmTree->Write();
-  FillGeomTree();
-  fGeom->Write();
+  if (fEvt) fEvt->Write();
+  if (fPrim) fPrim->Write();
+  if (fTauTree) fTauTree->Write();
+  if (fCharmTree) fCharmTree->Write();
+  if (fGeom) {
+    FillGeomTree();
+    fGeom->Write();
+  }
   if (fSimMetaTree) {
     FillSimMetaTree();
     fSimMetaTree->Write();
   }
-  if (fSaveTrack) fTrk->Write();
+  if (fSaveTrack && fTrk) fTrk->Write();
 
-  fFile->cd(fHits->GetName());
-  fPixelHitsTree->Write();
-  fScintTree->Write();
-  fScintPixelTree->Write();
-  fFaserHitsTree->Write();
+  if (fHits) {
+    fFile->cd(fHits->GetName());
+    if (fPixelHitsTree) fPixelHitsTree->Write();
+    if (fScintTree) fScintTree->Write();
+    if (fScintPixelTree) fScintPixelTree->Write();
+    if (fFaserHitsTree) fFaserHitsTree->Write();
+  }
+
+  if (BirksStudyCollector::IsEnabled()) {
+    BirksStudyCollector::GetInstance()->EndOfRun(fFile);
+  }
 
   // fActsParticlesTree->Write();
   fFile->cd(); // go back to top
@@ -471,11 +494,15 @@ void AnalysisManager::EndOfRun()
 //---------------------------------------------------------------------
 //---------------------------------------------------------------------
 
-void AnalysisManager::BeginOfEvent()
+void AnalysisManager::BeginOfEvent(const G4Event* event)
 {
   G4cout << "Starting new event, resetting variables" << G4endl;
   // reset vectors that need to be cleared for a new event
   // only reset arrays or vectors, tipically no need for other defaults
+
+  if (BirksStudyCollector::IsEnabled()) {
+    BirksStudyCollector::GetInstance()->BeginOfEvent(event);
+  }
 
   primaries.clear();
   primaryIDs.clear();
@@ -520,6 +547,7 @@ void AnalysisManager::BeginOfEvent()
   fScintParentID.clear();
   fScintPDG.clear();
   fScintEdep.clear();
+  fScintVisEdep.clear();
   fScintFromMuon.clear();
   fScintFromPrimaryLepton.clear();
   fScintFromPrimaryEMShower.clear();
@@ -553,6 +581,14 @@ void AnalysisManager::EndOfEvent(const G4Event *event)
 
   // FILL EVENT TREE
   FillEventTree(event);
+
+  // Flush Birks study collector UNCONDITIONALLY (even on 0-hit events / empty HC)
+  if (BirksStudyCollector::IsEnabled()) {
+    BirksStudyCollector::GetInstance()->EndOfEvent(event);
+  }
+  if (BirksStudyCollector::IsBirksOnlyOutput()) {
+    return;
+  }
 
   //-----------------------------------------------------------
 
@@ -876,6 +912,13 @@ void AnalysisManager::FillSimMetaTree()
   fMetaPixelThrE        = pcfg.thrElectrons;
   fMetaPixelNoiseE      = pcfg.noiseElectrons;
   fMetaPixelDarkRate    = pcfg.darkHitRate;
+  fMetaBirksStudyEnabled = BirksStudyCollector::IsEnabled() ? 1 : 0;
+  fMetaScintMaxStepMm    = std::max(0.0, pinpoint_digi::parse_env_double("PINPOINT_SCINT_MAX_STEP_MM", 0.0));
+  fMetaDefaultRangeCutMm = 0.7;
+  if (const G4VUserPhysicsList* pl = G4RunManager::GetRunManager()->GetUserPhysicsList()) {
+    fMetaDefaultRangeCutMm = pl->GetDefaultCutValue() / mm;
+  }
+  fMetaPromptGateNs      = BirksStudyCollector::GetPromptGateNs();
 
   fSimMetaTree->Fill();
 }
@@ -965,6 +1008,7 @@ void AnalysisManager::FillScintOutput()
                 fScintParentID.push_back(hit->GetParentID());
                 fScintPDG.push_back(hit->GetPDGCode());
                 fScintEdep.push_back(hit->GetEnergyDeposit());
+                fScintVisEdep.push_back(hit->GetVisibleEnergyDeposit());
                 fScintFromMuon.push_back(hit->GetFromMuon() ? 1 : 0);
                 fScintFromPrimaryLepton.push_back(hit->GetFromPrimaryLepton() ? 1 : 0);
                 fScintFromPrimaryEMShower.push_back(hit->GetFromPrimaryEMShower() ? 1 : 0);

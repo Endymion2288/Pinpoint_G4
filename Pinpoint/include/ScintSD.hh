@@ -131,6 +131,7 @@ private:
 
     // Per-event member accumulators (replaces non-thread-safe file-scope statics; audit D-10)
     std::map<ScintBarHitID, G4double> fBarEnergyMap;
+    std::map<ScintBarHitID, G4double> fBarVisEnergyMap;
     std::map<ScintBarHitID, G4bool>   fBarFromMuonMap;
     std::map<ScintPixelHitID, G4double> fPixelEnergyMap;
     std::map<ScintPixelHitID, G4bool>   fPixelFromMuonMap;

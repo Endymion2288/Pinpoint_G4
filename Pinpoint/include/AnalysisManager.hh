@@ -27,7 +27,7 @@ class AnalysisManager {
     // Functions executed at specific times
     void BeginOfRun(); 
     void EndOfRun();
-    void BeginOfEvent();
+    void BeginOfEvent(const G4Event* event = nullptr);
     void EndOfEvent(const G4Event* event);
 
     //------------------------------------------------
@@ -89,17 +89,17 @@ class AnalysisManager {
     //------------------------------------------------
     // output files and trees
     std::string fFilename;
-    TFile*   fFile;
-    TTree*   fEvt;
-    TTree*   fTrk;
-    TTree*   fPrim;
-    TTree*   fGeom;
+    TFile*   fFile = nullptr;
+    TTree*   fEvt = nullptr;
+    TTree*   fTrk = nullptr;
+    TTree*   fPrim = nullptr;
+    TTree*   fGeom = nullptr;
     TTree*   fSimMetaTree = nullptr;
-    TTree*   fTauTree;
-    TTree*   fCharmTree;
+    TTree*   fTauTree = nullptr;
+    TTree*   fCharmTree = nullptr;
 
-    TDirectory* fHits;
-    TTree*   fPixelHitsTree;
+    TDirectory* fHits = nullptr;
+    TTree*   fPixelHitsTree = nullptr;
 
     TTree* fScintTree = nullptr;
     TTree* fScintPixelTree = nullptr;
@@ -256,6 +256,7 @@ class AnalysisManager {
     std::vector<int> fScintParentID;
     std::vector<int> fScintPDG;
     std::vector<float> fScintEdep;
+    std::vector<float> fScintVisEdep;
     std::vector<int> fScintFromMuon;
     std::vector<int> fScintFromPrimaryLepton;
     std::vector<int> fScintFromPrimaryEMShower;
@@ -349,6 +350,10 @@ class AnalysisManager {
     Double_t    fMetaPixelThrE{100.0};
     Double_t    fMetaPixelNoiseE{10.0};
     Double_t    fMetaPixelDarkRate{0.0};
+    Int_t       fMetaBirksStudyEnabled{0};
+    Double_t    fMetaScintMaxStepMm{0.0};
+    Double_t    fMetaDefaultRangeCutMm{0.7};
+    Double_t    fMetaPromptGateNs{100.0};
   };
 
 #endif

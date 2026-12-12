@@ -1,6 +1,7 @@
 #include "generators/GFaserGenerator.hh"
 #include "generators/GFaserGeneratorMessenger.hh"
 #include "DetectorConstruction.hh"
+#include "PrimaryParticleInfo.hh"
 
 #include "G4RunManager.hh"
 #include "G4Box.hh"
@@ -46,6 +47,7 @@ GFaserGenerator::~GFaserGenerator()
   delete fName; fName = nullptr;
   delete fPdgc; fPdgc = nullptr;
   delete fStatus; fStatus = nullptr;
+  delete fFirstMother; fFirstMother = nullptr;
   delete fPx; fPx = nullptr;
   delete fPy; fPy = nullptr;
   delete fPz; fPz = nullptr;
@@ -90,6 +92,9 @@ void GFaserGenerator::LoadData()
   fGfaserTree->SetBranchAddress("name", &fName);
   fGfaserTree->SetBranchAddress("pdgc", &fPdgc);
   fGfaserTree->SetBranchAddress("status", &fStatus);
+  if (fGfaserTree->GetBranch("firstMother")) {
+    fGfaserTree->SetBranchAddress("firstMother", &fFirstMother);
+  }
   fGfaserTree->SetBranchAddress("px", &fPx);
   fGfaserTree->SetBranchAddress("py", &fPy);
   fGfaserTree->SetBranchAddress("pz", &fPz);
@@ -297,6 +302,53 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
     }
   }
 
+  // Identify unique weak CC final-state lepton before creating primaries:
+  // status==1 && pdgc==fspl && firstMother==0 && pdgc[0]==neu excludes generator Dalitz leptons
+  // (eta/omega/phi -> l+l-) and is immune to prompt gammas / recoil ions preceding fspl.
+  int weakLepIdx = -1;
+  if (fIsCc && fN > 0 && fPdgc && fStatus && fE &&
+      static_cast<int>(fPdgc->size()) >= fN &&
+      static_cast<int>(fStatus->size()) >= fN &&
+      static_cast<int>(fE->size()) >= fN) {
+    if (fFirstMother && static_cast<int>(fFirstMother->size()) >= fN && (*fPdgc)[0] == fNuPdg) {
+      int nMatches = 0;
+      for (int i = 0; i < fN; ++i) {
+        if ((*fStatus)[i] == 1 && (*fPdgc)[i] == fLeptonPdg && (*fFirstMother)[i] == 0) {
+          weakLepIdx = i;
+          ++nMatches;
+        }
+      }
+      if (nMatches != 1) {
+        G4Exception("GFaserGenerator::GeneratePrimaries", "WeakLepCount", JustWarning,
+                    "Expected unique status==1 fspl with firstMother==0; falling back to highest-E fspl.");
+        double bestE = -1.0;
+        weakLepIdx = -1;
+        for (int i = 0; i < fN; ++i) {
+          if ((*fStatus)[i] == 1 && (*fPdgc)[i] == fLeptonPdg && (*fE)[i] > bestE) {
+            bestE = (*fE)[i];
+            weakLepIdx = i;
+          }
+        }
+      }
+    } else {
+      G4Exception("GFaserGenerator::GeneratePrimaries", "WeakLepNoFirstMother", JustWarning,
+                  "firstMother branch unavailable or pdgc[0]!=neu; falling back to highest-E status==1 fspl.");
+      double bestE = -1.0;
+      for (int i = 0; i < fN; ++i) {
+        if ((*fStatus)[i] == 1 && (*fPdgc)[i] == fLeptonPdg && (*fE)[i] > bestE) {
+          bestE = (*fE)[i];
+          weakLepIdx = i;
+        }
+      }
+    }
+  }
+
+  int weakLepPdg = 0;
+  double weakLepEMeV = 0.0;
+  double weakLepPMeV = 0.0;
+  double weakLepPtMeV = 0.0;
+  double weakLepEta = 0.0;
+
   G4PrimaryVertex* vertex = new G4PrimaryVertex(vertexPosition, 0.);
   // Add primary particles
   for (int i = 0; i < fN; i++) {
@@ -307,6 +359,51 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
     // Create primary particle
     G4LorentzVector p( (*fPx)[i]*GeV, (*fPy)[i]*GeV, (*fPz)[i]*GeV, (*fE)[i]*GeV );
     G4PrimaryParticle* primaryParticle = new G4PrimaryParticle(particleDefinition, p.x(), p.y(), p.z(), p.e());
+
+    // Classify primary ancestry and attach G4VUserPrimaryParticleInformation (owned by G4PrimaryParticle)
+    int motherPdg = 0;
+    if (fFirstMother && i < static_cast<int>(fFirstMother->size())) {
+      const int mIdx = (*fFirstMother)[i];
+      if (mIdx >= 0 && mIdx < static_cast<int>(fPdgc->size())) {
+        motherPdg = (*fPdgc)[mIdx];
+      }
+    }
+    const bool isWeak = (fIsCc && i == weakLepIdx);
+    const G4int absPdg = std::abs(pdg);
+    PrimaryAncestryClass cls = PrimaryAncestryClass::kHadNuclear;
+    if (isWeak) {
+      cls = PrimaryAncestryClass::kCCLepton;
+    } else if (IsCharmedHadronPDG(absPdg)) {
+      cls = PrimaryAncestryClass::kCharmDecay;
+    } else if (pdg == 111 || pdg == 221 || pdg == 331 || pdg == 22) {
+      cls = PrimaryAncestryClass::kHadEM;
+    } else if (absPdg == 11 || absPdg == 13) {
+      cls = IsCharmedHadronPDG(std::abs(motherPdg))
+                ? PrimaryAncestryClass::kCharmDecay
+                : PrimaryAncestryClass::kHadEM;
+    } else {
+      cls = PrimaryAncestryClass::kHadNuclear;
+    }
+
+    const double trueEMeV  = p.e() / MeV;
+    const double truePMeV  = p.vect().mag() / MeV;
+    const double truePtMeV = p.perp() / MeV;
+    const double truePzMeV = p.pz() / MeV;
+    const double trueEta   = (truePtMeV > 1e-12)
+                                 ? std::asinh(truePzMeV / truePtMeV)
+                                 : (truePzMeV >= 0.0 ? 99.0 : -99.0);
+
+    primaryParticle->SetUserInformation(
+        new PrimaryParticleInfo(cls, isWeak, i, motherPdg, trueEMeV, truePMeV, truePtMeV, trueEta));
+
+    if (isWeak) {
+      weakLepPdg   = pdg;
+      weakLepEMeV  = trueEMeV;
+      weakLepPMeV  = truePMeV;
+      weakLepPtMeV = truePtMeV;
+      weakLepEta   = trueEta;
+    }
+
     // Set V-A longitudinal helicity polarization for primary tau-/tau+ leptons
     if (std::abs(pdg) == 15 && p.vect().mag2() > 0.) {
       const double h = (pdg > 0) ? sTauMinusHelicity : -sTauMinusHelicity;
@@ -349,6 +446,13 @@ void GFaserGenerator::GeneratePrimaries(G4Event* event)
   metadata.vtxMatName = vtxMatName;
   metadata.vtxVolName = vtxVolName;
   metadata.vtxMatZ = vtxMatZ;
+  metadata.is_cc = fIsCc;
+  metadata.is_nc = fIsNc;
+  metadata.weak_lep_pdg = weakLepPdg;
+  metadata.weak_lep_E_mev = weakLepEMeV;
+  metadata.weak_lep_p_mev = weakLepPMeV;
+  metadata.weak_lep_pt_mev = weakLepPtMeV;
+  metadata.weak_lep_eta = weakLepEta;
   fVertexMetadata.push_back(metadata);
 
   fCurrentEvent++;

@@ -52,6 +52,7 @@ class GFaserGenerator : public GeneratorBase
     std::vector<std::string>* fName = nullptr;
     std::vector<int>* fPdgc = nullptr;
     std::vector<int>* fStatus = nullptr;
+    std::vector<int>* fFirstMother = nullptr;
     std::vector<double>* fPx = nullptr;
     std::vector<double>* fPy = nullptr;
     std::vector<double>* fPz = nullptr;

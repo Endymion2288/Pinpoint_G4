@@ -4,6 +4,7 @@
 #include "RunAction.hh"
 #include "EventAction.hh"
 #include "AnalysisManager.hh"
+#include "BirksStudyCollector.hh"
 #include "G4TrackingManager.hh"
 
 StackingAction::StackingAction(RunAction* aRunAction, EventAction* aEventAction) :
@@ -35,12 +36,16 @@ G4ClassificationOfNewTrack StackingAction::ClassifyNewTrack (const G4Track* aTra
       fEventAction->AddSecondaryTrackNotGamma();
     }
 
-    // if you are a secondary, ancestor is your parent's ancestor
-    ancestorID = AnalysisManager::GetInstance()->GetTrackPrimaryAncestor(parentID);
+    if (!BirksStudyCollector::IsEnabled()) {
+      // if you are a secondary, ancestor is your parent's ancestor
+      ancestorID = AnalysisManager::GetInstance()->GetTrackPrimaryAncestor(parentID);
+    }
   }
 
-  // add track with its ancestor!!!
-  AnalysisManager::GetInstance()->SetTrackPrimaryAncestor(trackID,ancestorID);
+  // Skip unused std::map<trackID, ancestorID> allocations when O(1) BirksGenealogyTable is active
+  if (!BirksStudyCollector::IsEnabled()) {
+    AnalysisManager::GetInstance()->SetTrackPrimaryAncestor(trackID,ancestorID);
+  }
 
   // Do not affect track classification. Just return what would have
   // been returned by the base class

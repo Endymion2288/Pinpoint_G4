@@ -5,6 +5,7 @@
 #include "ScintSD.hh"
 #include "FaserSD.hh"
 #include "MagneticField.hh"
+#include "PinpointDigiRNG.hh"
 #include "G4LogicalVolume.hh"
 #include "G4PVPlacement.hh"
 #include "G4Box.hh"
@@ -173,6 +174,15 @@ void DetectorConstruction::ConstructScintillatorBarLVs()
 
   fScintillatorHorizLV = new G4LogicalVolume(scintillatorHorizontal, scintillatorMaterial, "ScintillatorHorizLV");
   fScintillatorHorizLV->SetVisAttributes(visAttributes);
+
+  // D5 systematic control: attach scintillator step cap iff PINPOINT_SCINT_MAX_STEP_MM > 0
+  const double scintMaxStepMm = pinpoint_digi::parse_env_double("PINPOINT_SCINT_MAX_STEP_MM", 0.0);
+  if (scintMaxStepMm > 0.0) {
+    auto* scintLimits = new G4UserLimits(scintMaxStepMm * mm);
+    fScintillatorVertLV->SetUserLimits(scintLimits);
+    fScintillatorHorizLV->SetUserLimits(scintLimits);
+    G4cout << "Applied scintillator G4UserLimits MaxAllowedStep = " << scintMaxStepMm << " mm" << G4endl;
+  }
 }
 
 void DetectorConstruction::ConstructScintillatorPanelLVs()

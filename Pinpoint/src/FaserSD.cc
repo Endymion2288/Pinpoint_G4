@@ -1,4 +1,5 @@
 #include "FaserSD.hh"
+#include "BirksStudyCollector.hh"
 #include "G4HCofThisEvent.hh"
 #include "G4Step.hh"
 #include "G4ThreeVector.hh"
@@ -40,6 +41,9 @@ G4bool FaserSD::ProcessHits(G4Step* step, G4TouchableHistory* /*history*/)
   G4int trackerID = touchable->GetCopyNumber();
   
   G4int trackID = track->GetTrackID();
+  if (BirksStudyCollector::IsEnabled()) {
+    BirksStudyCollector::GetInstance()->RecordFaserHit(trackID);
+  }
   G4int parentID = track->GetParentID();
   G4int pdgCode = track->GetParticleDefinition()->GetPDGEncoding();
   

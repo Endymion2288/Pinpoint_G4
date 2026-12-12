@@ -17,6 +17,8 @@
 
 // allow ourselves to give the user extra info about available physics ctors
 #include "G4PhysicsConstructorFactory.hh"
+#include "G4StepLimiterPhysics.hh"
+#include "PinpointDigiRNG.hh"
 #include "PrimaryGeneratorAction.hh"
 
 // forward declaration
@@ -35,7 +37,7 @@ int main(int argc, char** argv) {
   std::string physListName = "FTFP_BERT+PY8DK";
   G4long firstEvent = -1; // -1 indicates not set via command line
   G4long lastEvent = -1;  // -1 indicates not set via command line
-  for (G4int i = 0; i < argc; i = i + 2) {
+  for (G4int i = 0; i + 1 < argc; i = i + 2) {
     G4String g4argv(argv[i]);  // convert only once
     if (g4argv == "-p") physListName = argv[i + 1];
     else if (g4argv == "-f" || g4argv == "--firstEvent") {
@@ -82,6 +84,12 @@ int main(int argc, char** argv) {
     ed << "The factory for the physicslist [" << physListName << "] does not exist!" << G4endl;
     G4Exception("extensibleFactory", "extensibleFactory001", FatalException, ed);
     exit(42);
+  }
+  const double scintMaxStepMm = pinpoint_digi::parse_env_double("PINPOINT_SCINT_MAX_STEP_MM", 0.0);
+  if (scintMaxStepMm > 0.0) {
+    physicsList->RegisterPhysics(new G4StepLimiterPhysics());
+    G4cout << "Registered G4StepLimiterPhysics for PINPOINT_SCINT_MAX_STEP_MM = "
+           << scintMaxStepMm << " mm" << G4endl;
   }
   runManager->SetUserInitialization(physicsList);
 

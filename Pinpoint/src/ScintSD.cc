@@ -1,5 +1,6 @@
 #include "ScintSD.hh"
 #include "ScintHit.hh"
+#include "BirksStudyCollector.hh"
 #include "PinpointDigiRNG.hh"
 
 #include "G4Box.hh"
@@ -72,6 +73,7 @@ void ScintillatorSD::Initialize(G4HCofThisEvent* hce)
     hce->AddHitsCollection(pixelHcID, fPixelHitsCollection);
 
     fBarEnergyMap.clear();
+    fBarVisEnergyMap.clear();
     fBarFromMuonMap.clear();
     fPixelEnergyMap.clear();
     fPixelFromMuonMap.clear();
@@ -90,6 +92,9 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     // (Vis/E = 0.8693 at 50 keV, matching a 50 keV electron's 0.8639).
     if (track->GetDefinition()->GetPDGCharge() == 0.0 &&
         track->GetDefinition()->GetPDGEncoding() != 22) {
+        if (BirksStudyCollector::IsEnabled()) {
+            BirksStudyCollector::GetInstance()->RecordNeutralHadronStep(step);
+        }
         return false;
     }
 
@@ -171,18 +176,18 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     G4int pdgCode  = track->GetParticleDefinition()->GetPDGEncoding();
 
     const auto* info = static_cast<const TrackInformation*>(track->GetUserInformation());
-    G4bool fromPrimaryLepton = (info && info->IsTrackFromPrimaryLepton()) || parentID == 0;
-    fromPrimaryLepton = fromPrimaryLepton &&
-                        (std::abs(pdgCode) == 11 || std::abs(pdgCode) == 13 || std::abs(pdgCode) == 15);
+    G4bool fromPrimaryLepton = (info && info->IsTrackFromPrimaryLepton()) &&
+                               (std::abs(pdgCode) == 11 || std::abs(pdgCode) == 13 || std::abs(pdgCode) == 15);
     G4bool fromPrimaryEMShower = info && info->IsTrackFromPrimaryEMShower();
     G4bool fromTau = info && info->IsTrackFromTau();
+    G4bool fromPrimaryMuon = (info && info->IsTrackFromPrimaryMuon()) || IsFromMuon(trackID);
 
     // Bar-level: accumulate raw energy deposit per (layer, panel, isHorizontal, bar, track)
     G4int barID = isHorizontal ? scintRowID : scintColID;
     ScintBarHitID barID_key {layerID, panelID, barID, isHorizontal, trackID, pdgCode, parentID,
                              fromPrimaryLepton, fromPrimaryEMShower, fromTau};
     fBarEnergyMap[barID_key] += edep;
-    if (IsFromMuon(trackID)) fBarFromMuonMap[barID_key] = true;
+    if (fromPrimaryMuon) fBarFromMuonMap[barID_key] = true;
 
     // Fast BC-408 light/PE model with Birks' law quenching (k_B = 0.126 mm/MeV on vinyltoluene).
     // Uses step midpoint & clamped distance to SiPM (audit D-04).
@@ -206,18 +211,32 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
         const G4double rawDist = isHorizontal ? (localPos.x() + halfLength) : (halfLength - localPos.y());
         const G4double distToSiPM = std::clamp(rawDist, 0.0, 2.0 * halfLength);
 
-        G4double visEdep = edep;
-        if (!cfg.disableBirks) {
+        G4double visEdepBirks = edep;
+        if (!cfg.disableBirks || BirksStudyCollector::IsEnabled()) {
             if (G4EmSaturation* emSat = G4LossTableManager::Instance()->EmSaturation()) {
-                visEdep = emSat->VisibleEnergyDepositionAtAStep(step);
+                visEdepBirks = emSat->VisibleEnergyDepositionAtAStep(step);
             }
         }
-        const G4double attenuated = visEdep * ScintDigitizerConfig::kLightYield
-                                  * std::exp(-distToSiPM / ScintDigitizerConfig::kAttenuationLength);
+        const G4double visEdep = cfg.disableBirks ? edep : visEdepBirks;
+        fBarVisEnergyMap[barID_key] += visEdep;
+
+        const G4double attenExp = std::exp(-distToSiPM / ScintDigitizerConfig::kAttenuationLength);
+        const G4double attenuated = visEdep * ScintDigitizerConfig::kLightYield * attenExp;
         const G4double arrivalTime = depTime + distToSiPM / ScintDigitizerConfig::kGroupVelocity;
         const G4double stepPEMean = attenuated
                                   * ScintDigitizerConfig::kTransportEff
                                   * ScintDigitizerConfig::kQuantumEff;
+
+        if (BirksStudyCollector::IsEnabled()) {
+            const G4double peBirksOn = visEdepBirks * ScintDigitizerConfig::kLightYield * attenExp
+                                     * ScintDigitizerConfig::kTransportEff
+                                     * ScintDigitizerConfig::kQuantumEff;
+            const G4double peBirksOff = edep * ScintDigitizerConfig::kLightYield * attenExp
+                                      * ScintDigitizerConfig::kTransportEff
+                                      * ScintDigitizerConfig::kQuantumEff;
+            BirksStudyCollector::GetInstance()->RecordScintStep(
+                step, edep, visEdepBirks, depTime / ns, peBirksOn, peBirksOff);
+        }
 
         if (stepPEMean > 0.0 && std::isfinite(arrivalTime)) {
             // Bound picosecond binning to +/-4e18 ps (~46 days) so ultra-late decays never trigger
@@ -238,7 +257,7 @@ G4bool ScintillatorSD::ProcessHits(G4Step* step, G4TouchableHistory*)
     ScintPixelHitID pixelID_key {layerID, panelID, scintColID, scintRowID, isHorizontal, trackID,
                                  pdgCode, parentID, fromPrimaryLepton, fromPrimaryEMShower, fromTau};
     fPixelEnergyMap[pixelID_key] += edep;
-    if (IsFromMuon(trackID)) fPixelFromMuonMap[pixelID_key] = true;
+    if (fromPrimaryMuon) fPixelFromMuonMap[pixelID_key] = true;
 
     return true;
 }
@@ -295,6 +314,7 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
         hit->SetParentID(hitID.parentID);
         hit->SetPDGCode(hitID.pdgCode);
         hit->SetEnergyDeposit(edep);
+        hit->SetVisibleEnergyDeposit(fBarVisEnergyMap.count(hitID) ? fBarVisEnergyMap[hitID] : 0.0);
         hit->SetFromMuon(fBarFromMuonMap.count(hitID) ? fBarFromMuonMap[hitID] : false);
         hit->SetFromPrimaryLepton(hitID.fromPrimaryLepton);
         hit->SetFromPrimaryEMShower(hitID.fromPrimaryEMShower);
@@ -322,6 +342,13 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
     // global timeThrPE-th order statistic across all bins.
     const int kKeepTop = cfg.timeThrPE;
     const G4double jitterSigma = cfg.ttsNs * ns;
+    const bool sipmSatEnabled =
+        std::isfinite(cfg.sipmNPix) && (cfg.sipmNPix >= 1.0) && (cfg.sipmNPix < 1.0e18);
+    double sumPeRawEvt = 0.0;
+    double sumPeSatEvt = 0.0;
+    int    nBarsGt0Evt = 0;
+    int    nBarsSat90Evt = 0;
+    int    nBarsSat98Evt = 0;
 
     for (auto& [barKey, vec] : barGroups) {
         const auto [panelID, isHorizInt, barID] = barKey;
@@ -360,7 +387,7 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
         }
 
         long long totalSat = totalRaw;
-        if (std::isfinite(cfg.sipmNPix) && cfg.sipmNPix >= 1.0 && cfg.sipmNPix < 1.0e18) {
+        if (sipmSatEnabled) {
             if (cfg.deterministicSat) {
                 const double satMean = -cfg.sipmNPix * std::expm1(-static_cast<double>(totalRaw) / cfg.sipmNPix);
                 totalSat = std::clamp(static_cast<long long>(std::llround(satMean)), 0LL, totalRaw);
@@ -369,8 +396,15 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
                 totalSat = stSat.next_cond_occupancy(totalRaw, cfg.sipmNPix);
             }
         }
+        sumPeRawEvt += static_cast<double>(totalRaw);
         if (totalSat <= 0) {
             continue;
+        }
+        sumPeSatEvt += static_cast<double>(totalSat);
+        ++nBarsGt0Evt;
+        if (sipmSatEnabled) {
+            if (static_cast<double>(totalSat) >= 0.90 * cfg.sipmNPix) ++nBarsSat90Evt;
+            if (static_cast<double>(totalSat) >= 0.98 * cfg.sipmNPix) ++nBarsSat98Evt;
         }
 
         // Unclamped valid threshold-crossing timing with explicit -999.0 ns invalid sentinel (audit D-03)
@@ -451,7 +485,16 @@ void ScintillatorSD::EndOfEvent(G4HCofThisEvent*)
         fPixelHitsCollection->insert(hit);
     }
 
+    if (BirksStudyCollector::IsEnabled()) {
+        const double tPromptNs = hasAnyPulse
+            ? (static_cast<double>(tEventPromptPs) * 0.001)
+            : (ScintDigitizerConfig::kInvalidHitTime / ns);
+        BirksStudyCollector::GetInstance()->RecordScintDigiSummary(
+            sumPeRawEvt, sumPeSatEvt, nBarsGt0Evt, nBarsSat90Evt, nBarsSat98Evt, tPromptNs);
+    }
+
     fBarEnergyMap.clear();
+    fBarVisEnergyMap.clear();
     fBarFromMuonMap.clear();
     fPixelEnergyMap.clear();
     fPixelFromMuonMap.clear();

@@ -37,6 +37,14 @@ struct GeneratorVertexMetadata
   std::string vtxVolName = "unknown";  ///< G4Navigator physical volume name at primary vertex
   int vtxMatZ = -1;                    ///< Dominant atomic number Z of G4Navigator vertex material
 
+  bool is_cc = false;                  ///< Weak CC interaction flag from generator
+  bool is_nc = false;                  ///< Weak NC interaction flag from generator
+  int weak_lep_pdg = 0;                ///< PDG code of unique primary weak CC lepton (0 if none/NC)
+  double weak_lep_E_mev = 0.0;         ///< True total energy of primary weak CC lepton [MeV]
+  double weak_lep_p_mev = 0.0;         ///< True momentum magnitude of primary weak CC lepton [MeV]
+  double weak_lep_pt_mev = 0.0;        ///< True transverse momentum of primary weak CC lepton [MeV]
+  double weak_lep_eta = 0.0;           ///< True pseudorapidity of primary weak CC lepton
+
 };
 
 #endif

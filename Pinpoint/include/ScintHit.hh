@@ -39,6 +39,7 @@ public:
   // void SetPos(G4ThreeVector xyz) { fPos = xyz; }
   // void SetIsFromPrimary(G4bool fromPrimary) { fIsFromPrimary = fromPrimary; }
   void SetEnergyDeposit(G4double edep) { fEnergyDeposit = edep; }
+  void SetVisibleEnergyDeposit(G4double visEdep) { fVisibleEnergyDeposit = visEdep; }
   void SetFromMuon(G4bool fromMuon) { fFromMuon = fromMuon; }
   // void AddEnergyDeposit(G4double edep) { fEnergyDeposit += edep; }
   void SetP4(const G4LorentzVector& p4) { fP4 = p4; }
@@ -65,6 +66,7 @@ public:
   G4ThreeVector GetTruthHitPos() const { return fTruthHitPos; }
   // G4bool GetIsFromPrimary() const { return fIsFromPrimary; }
   G4double GetEnergyDeposit() const { return fEnergyDeposit; }
+  G4double GetVisibleEnergyDeposit() const { return fVisibleEnergyDeposit; }
   G4bool GetFromMuon() const { return fFromMuon; }
   G4double GetPx() const { return fP4.px(); }
   G4double GetPy() const { return fP4.py(); }
@@ -96,6 +98,7 @@ private:
   G4ThreeVector fTruthHitPos;
 
   G4double fEnergyDeposit = 0.0;
+  G4double fVisibleEnergyDeposit = 0.0;
   G4bool fFromMuon = false;
   G4bool fFromPrimaryEMShower = false;
   G4bool fFromTau = false;
