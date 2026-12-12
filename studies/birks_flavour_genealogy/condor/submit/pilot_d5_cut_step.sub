@@ -1,0 +1,53 @@
+# Campaign C3: D5 Production-Cut & Step-Limit Systematic Pilot
+# 32 jobs = 2 sys configs x 4 flavours x 4 chunks x 125 evts (entries 0..499, paired vs C2 nominal 0..499)
+universe                = vanilla
+initialdir              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study
+executable              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/wrappers/run_birks_chunk.sh
+arguments               = $(run_tag) $(cat) $(f_evt) $(l_evt) $(seed_l) $(out_dir) $(rcut) $(mstep) $(env_spec)
+transfer_input_files    = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/pinpoint_birks, /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/geom.mac
+output                  = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/pilot_d5/$(run_tag)_$(cat)_f$(f_evt)_$(ClusterId)_$(ProcId).out
+error                   = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/pilot_d5/$(run_tag)_$(cat)_f$(f_evt)_$(ClusterId)_$(ProcId).err
+log                     = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/pilot_d5/pilot_d5.$(ClusterId).log
+request_cpus            = 1
+request_memory          = 5000 MB
+request_disk            = 4000 MB
++JobFlavour             = "workday"
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_output_files   = ""
+requirements            = (OpSysAndVer =?= "AlmaLinux9")
+max_retries             = 2
+queue run_tag, cat, f_evt, l_evt, seed_l, out_dir, rcut, mstep, env_spec from (
+  D5_cut005        CC_nue   0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nue   125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nue   250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nue   375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_numu  0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_numu  125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_numu  250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_numu  375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nutau 0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nutau 125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nutau 250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        CC_nutau 375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        NC_nu    0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        NC_nu    125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        NC_nu    250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005        NC_nu    375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0   NONE
+  D5_cut005_step02 CC_nue   0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nue   125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nue   250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nue   375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_numu  0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_numu  125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_numu  250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_numu  375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nutau 0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nutau 125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nutau 250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 CC_nutau 375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 NC_nu    0   124 124 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 NC_nu    125 249 249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 NC_nu    250 374 374 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+  D5_cut005_step02 NC_nu    375 499 499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/pilot_d5_cut_step 0.05 0.2 NONE
+)

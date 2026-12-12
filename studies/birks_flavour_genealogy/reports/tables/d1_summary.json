@@ -1,0 +1,49 @@
+{
+  "figure": {
+    "png": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD1_flavour_mixture.png",
+    "pdf": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD1_flavour_mixture.pdf"
+  },
+  "tables": {
+    "flavour_summary": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d1_flavour_summary.csv",
+    "mixture_profiles": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d1_mixture_profiles.csv",
+    "vertex_material": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d1_vertex_material_summary.csv"
+  },
+  "flavour_medians": {
+    "CC_nue": {
+      "med_R_evt": 0.9250228034274406,
+      "sum_R_evt": 0.9154074359931812,
+      "frac_R_lt_070_pct": 0.8430349257326376,
+      "sum_f_lep": 0.6022719162705619,
+      "frac_de_from_lep_pct": 22.933953083078066,
+      "med_R_L": 0.968396344799771,
+      "med_R_H": 0.8144781935499433
+    },
+    "CC_numu": {
+      "med_R_evt": 0.8216352615312813,
+      "sum_R_evt": 0.8413816266438943,
+      "frac_R_lt_070_pct": 6.788012872083668,
+      "sum_f_lep": 0.018090756772342512,
+      "frac_de_from_lep_pct": 0.381528476095899,
+      "med_R_L": 0.9749801973060214,
+      "med_R_H": 0.8138645512690494
+    },
+    "CC_nutau": {
+      "med_R_evt": 0.8493363583769281,
+      "sum_R_evt": 0.8539565376915663,
+      "frac_R_lt_070_pct": 3.599878995664011,
+      "sum_f_lep": 0.36648501053951654,
+      "frac_de_from_lep_pct": 28.178104378555368,
+      "med_R_L": 0.9393367522299372,
+      "med_R_H": 0.8129395624190544
+    },
+    "NC_nu": {
+      "med_R_evt": 0.8112194122761736,
+      "sum_R_evt": 0.8382331477585601,
+      "frac_R_lt_070_pct": 11.422522431696743,
+      "sum_f_lep": 0.0,
+      "frac_de_from_lep_pct": 0.0,
+      "med_R_L": null,
+      "med_R_H": 0.8112194122761499
+    }
+  }
+}

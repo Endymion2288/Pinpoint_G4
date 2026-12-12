@@ -44,3 +44,17 @@ analysis/
 data
 .sshbuild/
 *.ssh
+
+# Scoped exceptions for studies/birks_flavour_genealogy/
+!studies/birks_flavour_genealogy/analysis/
+!studies/birks_flavour_genealogy/analysis/**
+!studies/birks_flavour_genealogy/condor/
+!studies/birks_flavour_genealogy/condor/**
+!studies/birks_flavour_genealogy/figures/*.png
+!studies/birks_flavour_genealogy/figures/*.pdf
+studies/birks_flavour_genealogy/**/__pycache__/
+studies/birks_flavour_genealogy/**/*.pyc
+studies/birks_flavour_genealogy/**/*.root
+studies/birks_flavour_genealogy/**/*.parquet
+studies/birks_flavour_genealogy/**/*.log
+

@@ -1,0 +1,126 @@
+{
+  "figures": {
+    "main": {
+      "png": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD4_neutrino_e_vs_mu_birks.png",
+      "pdf": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD4_neutrino_e_vs_mu_birks.pdf"
+    },
+    "supp": {
+      "png": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD4_supp_pvt_vs_w_and_gun.png",
+      "pdf": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD4_supp_pvt_vs_w_and_gun.pdf"
+    }
+  },
+  "tables": {
+    "vs_Elep": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_vs_Elep.csv",
+    "vs_Edep": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_vs_Edep.csv",
+    "vs_Enu": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_vs_Enu.csv",
+    "tau_daughters": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_tau_daughters.csv",
+    "supp_stratifications": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_supp_stratifications.csv",
+    "gun_summary": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d4_gun_summary.csv"
+  },
+  "overall_scopes": {
+    "e_ii-EM": {
+      "n_total": 10000,
+      "n_active": 9935,
+      "active_frac": 0.9935,
+      "med_R": 0.9723281114277306,
+      "p16_R": 0.9721104567533192,
+      "p84_R": 0.9727807304102628,
+      "sum_R": 0.9723797544594507,
+      "med_edep_mev": 10872.165634955565,
+      "mean_edep_mev": 16449.212222780792,
+      "med_de_mev": 300.39801101484227,
+      "mean_de_mev": 454.33128054180855
+    },
+    "e_ii-a": {
+      "n_total": 10000,
+      "n_active": 9782,
+      "active_frac": 0.9782,
+      "med_R": 0.9768374895698402,
+      "p16_R": 0.9742035051847578,
+      "p84_R": 0.9793215781051232,
+      "sum_R": 0.9760566049935903,
+      "med_edep_mev": 3.9741302144518578,
+      "mean_edep_mev": 4.528476418206872,
+      "med_de_mev": 0.09209141635511031,
+      "mean_de_mev": 0.10842709965833972
+    },
+    "e_i-Direct": {
+      "n_total": 10000,
+      "n_active": 9770,
+      "active_frac": 0.977,
+      "med_R": 0.978385896698396,
+      "p16_R": 0.9764270289156073,
+      "p84_R": 0.9799308677965325,
+      "sum_R": 0.9779901051062271,
+      "med_edep_mev": 3.3691605518332466,
+      "mean_edep_mev": 3.4414763661025978,
+      "med_de_mev": 0.07248396263851298,
+      "mean_de_mev": 0.07574653309732166
+    },
+    "e_ii-all": {
+      "n_total": 10000,
+      "n_active": 9939,
+      "active_frac": 0.9939,
+      "med_R": 0.968396344799771,
+      "p16_R": 0.9658945467909399,
+      "p84_R": 0.9703769039470357,
+      "sum_R": 0.9677879402691902,
+      "med_edep_mev": 10971.229406763001,
+      "mean_edep_mev": 16602.246209095778,
+      "med_de_mev": 352.91994858644466,
+      "mean_de_mev": 534.7925465530043
+    },
+    "mu_ii-EM": {
+      "n_total": 9999,
+      "n_active": 9888,
+      "active_frac": 0.9888988898889889,
+      "med_R": 0.9750953201429837,
+      "p16_R": 0.9733369005578761,
+      "p84_R": 0.9765952418978873,
+      "sum_R": 0.9732827311777347,
+      "med_edep_mev": 80.3921242289272,
+      "mean_edep_mev": 224.12725068499103,
+      "med_de_mev": 1.9708627783317638,
+      "mean_de_mev": 5.988068006946096
+    },
+    "mu_ii-a": {
+      "n_total": 9999,
+      "n_active": 9876,
+      "active_frac": 0.9876987698769877,
+      "med_R": 0.976170157647438,
+      "p16_R": 0.9751490315033149,
+      "p84_R": 0.9771030601080142,
+      "sum_R": 0.9755857881067294,
+      "med_edep_mev": 54.1471166091413,
+      "mean_edep_mev": 62.234626905563736,
+      "med_de_mev": 1.2916050404090704,
+      "mean_de_mev": 1.5194093683710839
+    },
+    "mu_i-Direct": {
+      "n_total": 9999,
+      "n_active": 9855,
+      "active_frac": 0.9855985598559855,
+      "med_R": 0.9781936528566506,
+      "p16_R": 0.9776442791104706,
+      "p84_R": 0.978727159747226,
+      "sum_R": 0.9781525361871022,
+      "med_edep_mev": 40.45912389587539,
+      "mean_edep_mev": 40.349298543212356,
+      "med_de_mev": 0.880486401132103,
+      "mean_de_mev": 0.8815298397986424
+    },
+    "mu_ii-all": {
+      "n_total": 9999,
+      "n_active": 9889,
+      "active_frac": 0.988998899889989,
+      "med_R": 0.9749801973060214,
+      "p16_R": 0.9718276791183206,
+      "p84_R": 0.9765774360710066,
+      "sum_R": 0.9665478746804638,
+      "med_edep_mev": 80.754766035392,
+      "mean_edep_mev": 228.43654552279105,
+      "med_de_mev": 2.032970690017166,
+      "mean_de_mev": 7.641687948390374
+    }
+  }
+}

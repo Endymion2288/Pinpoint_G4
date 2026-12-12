@@ -1,0 +1,69 @@
+{
+  "figure": {
+    "png": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD2_genealogy_budget.png",
+    "pdf": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD2_genealogy_budget.pdf"
+  },
+  "tables": {
+    "level1": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_level1_step_pdg.csv",
+    "level2": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_level2_parent_proc.csv",
+    "level3": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_level3_root_mat.csv",
+    "level4": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_level4_ancestry_time.csv",
+    "top25": {
+      "CC_nue": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_top25_pathways_CC_nue.csv",
+      "CC_numu": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_top25_pathways_CC_numu.csv",
+      "CC_nutau": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_top25_pathways_CC_nutau.csv",
+      "NC_nu": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_top25_pathways_NC_nu.csv",
+      "all": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d2_top25_pathways_all.csv"
+    }
+  },
+  "headline": {
+    "CC_nue": {
+      "sum_edep_gev": 275660.30825248454,
+      "sum_vis_gev": 252341.4959824932,
+      "sum_de_gev": 23318.812269991315,
+      "mean_R": 0.9154074359931679,
+      "pct_de_proton_plus_ions": 70.39025059291174,
+      "pct_edep_e_pm": 86.69021978726636,
+      "pct_de_e_pm": 28.484505570115527,
+      "pct_de_cc_lepton_prompt": 22.908663480690915,
+      "pct_edep_delayed": 0.857932277281622,
+      "pct_de_delayed": 0.37833300881730253
+    },
+    "CC_numu": {
+      "sum_edep_gev": 126259.89323865212,
+      "sum_vis_gev": 106232.75435302079,
+      "sum_de_gev": 20027.138885631317,
+      "mean_R": 0.8413816266438882,
+      "pct_de_proton_plus_ions": 86.36972279025935,
+      "pct_edep_e_pm": 68.56527989071928,
+      "pct_de_e_pm": 12.163387499928966,
+      "pct_de_cc_lepton_prompt": 0.3809515669962032,
+      "pct_edep_delayed": 1.9574315811952552,
+      "pct_de_delayed": 0.46194750380698635
+    },
+    "CC_nutau": {
+      "sum_edep_gev": 164123.16010260594,
+      "sum_vis_gev": 140154.04555621973,
+      "sum_de_gev": 23969.114546386176,
+      "mean_R": 0.8539565376915648,
+      "pct_de_proton_plus_ions": 84.81954223046789,
+      "pct_edep_e_pm": 71.67045228265471,
+      "pct_de_e_pm": 13.761153519619366,
+      "pct_de_cc_lepton_prompt": 28.059827787488064,
+      "pct_edep_delayed": 1.7359606803797518,
+      "pct_de_delayed": 0.44458210749366367
+    },
+    "NC_nu": {
+      "sum_edep_gev": 116618.20308193084,
+      "sum_vis_gev": 97753.24345531319,
+      "sum_de_gev": 18864.95962661764,
+      "mean_R": 0.838233147758554,
+      "pct_de_proton_plus_ions": 86.70713254322119,
+      "pct_edep_e_pm": 68.17847559094186,
+      "pct_de_e_pm": 11.865628943361312,
+      "pct_de_cc_lepton_prompt": 0.0,
+      "pct_edep_delayed": 1.9959358664577933,
+      "pct_de_delayed": 0.46051948097149004
+    }
+  }
+}

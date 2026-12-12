@@ -1,0 +1,17 @@
+# Campaign C5: 4-Core Merge, Automated V1-V4 Validation & D1-D5 Publication Plotting
+universe                = vanilla
+initialdir              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study
+executable              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/wrappers/run_merge_and_plot.sh
+arguments               = all
+output                  = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/analysis/merge_and_plot.$(ClusterId).$(ProcId).out
+error                   = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/analysis/merge_and_plot.$(ClusterId).$(ProcId).err
+log                     = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/analysis/merge_and_plot.$(ClusterId).log
+request_cpus            = 4
+request_memory          = 8000 MB
+request_disk            = 4000 MB
++JobFlavour             = "microcentury"
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_output_files   = ""
+requirements            = (OpSysAndVer =?= "AlmaLinux9")
+queue 1

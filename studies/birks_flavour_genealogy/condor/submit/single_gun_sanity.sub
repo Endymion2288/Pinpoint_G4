@@ -1,0 +1,47 @@
+# Campaign C4: Monoenergetic e- and mu- Sanity Guns from Mid-Detector W Plate W[54]
+# 24 jobs = 2 configs (nom, fine) x 2 particles (e-, mu-) x 6 energies (10..2000 GeV) = 2,200 evts
+# (100 evts/job except fine e- at 500 GeV [50 evts] and 1000/2000 GeV [25 evts] for fast turnaround)
+# Gun origin: (82.25, -6.75, -2367.41) mm (exact center of W[54], Vert bar 20, Horiz bar 20), dir (0, 0, +1).
+universe                = vanilla
+initialdir              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study
+executable              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/wrappers/run_single_gun.sh
+arguments               = $(run_tag) $(part) $(e_gev) $(n_evt) $(s1) $(s2) $(out_dir) $(rcut) $(mstep)
+transfer_input_files    = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/pinpoint_birks, /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/geom.mac
+output                  = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/single_gun/$(run_tag)_$(ClusterId)_$(ProcId).out
+error                   = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/single_gun/$(run_tag)_$(ClusterId)_$(ProcId).err
+log                     = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/single_gun/single_gun.$(ClusterId).log
+request_cpus            = 1
+request_memory          = 6000 MB
+request_disk            = 4000 MB
++JobFlavour             = "tomorrow"
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_output_files   = ""
+requirements            = (OpSysAndVer =?= "AlmaLinux9")
+max_retries             = 2
+queue run_tag, part, e_gev, n_evt, s1, s2, out_dir, rcut, mstep from (
+  GUN_nom_em_10GeV     e-  10   100 500010 600010 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_em_50GeV     e-  50   100 500050 600050 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_em_160GeV    e-  160  100 500160 600160 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_em_500GeV    e-  500  100 500500 600500 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_em_1000GeV   e-  1000 100 501000 601000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_em_2000GeV   e-  2000 100 502000 602000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_10GeV    mu- 10   100 510010 610010 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_50GeV    mu- 50   100 510050 610050 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_160GeV   mu- 160  100 510160 610160 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_500GeV   mu- 500  100 510500 610500 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_1000GeV  mu- 1000 100 511000 611000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_nom_mum_2000GeV  mu- 2000 100 512000 612000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0    0
+  GUN_fine_em_10GeV    e-  10   100 520010 620010 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_em_50GeV    e-  50   100 520050 620050 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_em_160GeV   e-  160  100 520160 620160 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_em_500GeV   e-  500  50  520500 620500 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_em_1000GeV  e-  1000 25  521000 621000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_em_2000GeV  e-  2000 25  522000 622000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_10GeV   mu- 10   100 530010 630010 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_50GeV   mu- 50   100 530050 630050 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_160GeV  mu- 160  100 530160 630160 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_500GeV  mu- 500  100 530500 630500 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_1000GeV mu- 1000 100 531000 631000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+  GUN_fine_mum_2000GeV mu- 2000 100 532000 632000 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/single_gun_sanity 0.05 0.2
+)

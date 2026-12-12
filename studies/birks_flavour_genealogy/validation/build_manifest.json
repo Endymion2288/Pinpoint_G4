@@ -1,0 +1,35 @@
+{
+  "binary_name": "pinpoint_birks",
+  "binary_sha256": "c129e2c76f5531ea71e30a8bf6d59fe1e0481334485e3865ec35e264172d5cde",
+  "binary_size_bytes": 793360,
+  "git_sha": "2c336c39c9094741728b94446fef67d4ce7e989d",
+  "git_branch": "study/birks-flavour-genealogy",
+  "git_dirty": false,
+  "lcg_view": "/cvmfs/sft.cern.ch/lcg/views/LCG_107/x86_64-el9-gcc11-opt/setup.sh",
+  "geant4_version": "11.3.0",
+  "root_version": "6.34.02",
+  "gcc_version": "g++ (GCC) 11.3.0",
+  "cmake_version": "cmake version 3.30.6",
+  "python_version": "Python 3.11.9",
+  "build_host": "b9p16p4006.cern.ch",
+  "build_utc": "2026-12-11T16:12:57Z",
+  "build_wall_sec": 66.64,
+  "selftest_2evt": {
+    "passed": true,
+    "n_events": 2,
+    "edep_all_mev": [
+      16194.4658,
+      32595.1447
+    ],
+    "vis_all_mev": [
+      13991.3453,
+      29582.1642
+    ],
+    "lep_all_edep_mev": [
+      4972.0413,
+      17185.9499
+    ],
+    "n_budget_rows": 350,
+    "n_unknown_procs": 0
+  }
+}

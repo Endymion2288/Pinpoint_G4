@@ -1,0 +1,181 @@
+# Campaign C2: Full Stage C Nominal 40,000 Events (4 flavours x 40 chunks x 250 evts)
+# Exact 1-to-1 chunking and exact B5 seed parity with scint_audit_study (events_B5.parquet).
+universe                = vanilla
+initialdir              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study
+executable              = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/wrappers/run_birks_chunk.sh
+arguments               = $(run_tag) $(cat) $(f_evt) $(l_evt) $(seed_l) $(out_dir) $(rcut) $(mstep) $(env_spec)
+transfer_input_files    = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/pinpoint_birks, /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/bin/geom.mac
+output                  = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/stageC_nominal/$(run_tag)_$(cat)_f$(f_evt)_$(ClusterId)_$(ProcId).out
+error                   = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/stageC_nominal/$(run_tag)_$(cat)_f$(f_evt)_$(ClusterId)_$(ProcId).err
+log                     = /afs/cern.ch/user/x/xcheng/condor/birks_flavour_study/logs/stageC_nominal/stageC_nominal.$(ClusterId).log
+request_cpus            = 1
+request_memory          = 4500 MB
+request_disk            = 4000 MB
++JobFlavour             = "workday"
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_output_files   = ""
+requirements            = (OpSysAndVer =?= "AlmaLinux9")
+max_retries             = 2
+queue run_tag, cat, f_evt, l_evt, seed_l, out_dir, rcut, mstep, env_spec from (
+  NOM CC_nue      0  249  249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue    250  499  499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue    500  749  749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue    750  999  999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   1000 1249 1249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   1250 1499 1499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   1500 1749 1749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   1750 1999 1999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   2000 2249 2249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   2250 2499 2499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   2500 2749 2749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   2750 2999 2999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   3000 3249 3249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   3250 3499 3499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   3500 3749 3749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   3750 3999 3999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   4000 4249 4249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   4250 4499 4499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   4500 4749 4749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   4750 4999 4999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   5000 5249 5249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   5250 5499 5499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   5500 5749 5749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   5750 5999 5999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   6000 6249 6249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   6250 6499 6499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   6500 6749 6749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   6750 6999 6999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   7000 7249 7249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   7250 7499 7499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   7500 7749 7749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   7750 7999 7999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   8000 8249 8249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   8250 8499 8499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   8500 8749 8749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   8750 8999 8999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   9000 9249 9249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   9250 9499 9499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   9500 9749 9749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nue   9750 9999 9999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu     0  249  249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu   250  499  499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu   500  749  749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu   750  999  999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  1000 1249 1249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  1250 1499 1499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  1500 1749 1749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  1750 1999 1999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  2000 2249 2249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  2250 2499 2499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  2500 2749 2749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  2750 2999 2999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  3000 3249 3249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  3250 3499 3499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  3500 3749 3749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  3750 3999 3999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  4000 4249 4249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  4250 4499 4499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  4500 4749 4749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  4750 4999 4999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  5000 5249 5249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  5250 5499 5499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  5500 5749 5749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  5750 5999 5999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  6000 6249 6249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  6250 6499 6499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  6500 6749 6749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  6750 6999 6999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  7000 7249 7249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  7250 7499 7499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  7500 7749 7749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  7750 7999 7999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  8000 8249 8249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  8250 8499 8499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  8500 8749 8749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  8750 8999 8999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  9000 9249 9249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  9250 9499 9499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  9500 9749 9749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_numu  9750 9999 9999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau    0  249  249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau  250  499  499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau  500  749  749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau  750  999  999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 1000 1249 1249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 1250 1499 1499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 1500 1749 1749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 1750 1999 1999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 2000 2249 2249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 2250 2499 2499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 2500 2749 2749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 2750 2999 2999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 3000 3249 3249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 3250 3499 3499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 3500 3749 3749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 3750 3999 3999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 4000 4249 4249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 4250 4499 4499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 4500 4749 4749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 4750 4999 4999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 5000 5249 5249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 5250 5499 5499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 5500 5749 5749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 5750 5999 5999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 6000 6249 6249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 6250 6499 6499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 6500 6749 6749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 6750 6999 6999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 7000 7249 7249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 7250 7499 7499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 7500 7749 7749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 7750 7999 7999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 8000 8249 8249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 8250 8499 8499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 8500 8749 8749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 8750 8999 8999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 9000 9249 9249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 9250 9499 9499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 9500 9749 9749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM CC_nutau 9750 9999 9999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu       0  249  249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu     250  499  499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu     500  749  749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu     750  999  999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    1000 1249 1249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    1250 1499 1499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    1500 1749 1749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    1750 1999 1999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    2000 2249 2249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    2250 2499 2499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    2500 2749 2749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    2750 2999 2999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    3000 3249 3249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    3250 3499 3499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    3500 3749 3749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    3750 3999 3999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    4000 4249 4249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    4250 4499 4499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    4500 4749 4749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    4750 4999 4999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    5000 5249 5249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    5250 5499 5499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    5500 5749 5749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    5750 5999 5999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    6000 6249 6249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    6250 6499 6499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    6500 6749 6749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    6750 6999 6999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    7000 7249 7249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    7250 7499 7499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    7500 7749 7749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    7750 7999 7999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    8000 8249 8249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    8250 8499 8499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    8500 8749 8749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    8750 8999 8999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    9000 9249 9249 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    9250 9499 9499 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    9500 9749 9749 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+  NOM NC_nu    9750 9999 9999 /eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/sim_outputs/stageC_nominal 0 0 NONE
+)

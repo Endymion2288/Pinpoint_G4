@@ -1,0 +1,131 @@
+{
+  "figure": {
+    "png": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD3_step_microphysics.png",
+    "pdf": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/figures/figD3_step_microphysics.pdf"
+  },
+  "tables": {
+    "channel_summary": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d3_channel_summary.csv",
+    "cumulative_ekin": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d3_cumulative_ekin.csv",
+    "track_qt_summary": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d3_track_qt_summary.csv",
+    "neutral_niel_audit": "/eos/home-x/xcheng/FASER/Pinpoint/birks_flavour_study/reports/tables/d3_neutral_niel_audit.csv"
+  },
+  "channel_highlights": {
+    "e_prim_e": {
+      "edep_weighted_mean_q": 0.9723856575077238,
+      "frac_de_lt_500keV_pct": 33.2359242550055,
+      "frac_de_lt_1MeV_pct": 42.57982622584489
+    },
+    "e_had_pi0": {
+      "edep_weighted_mean_q": 0.972379819131491,
+      "frac_de_lt_500keV_pct": 33.2629004696753,
+      "frac_de_lt_1MeV_pct": 42.62785103520851
+    },
+    "e_prim_mu": {
+      "edep_weighted_mean_q": 0.9722194594496587,
+      "frac_de_lt_500keV_pct": 34.14281982189648,
+      "frac_de_lt_1MeV_pct": 43.77498483462009
+    },
+    "e_other": {
+      "edep_weighted_mean_q": 0.9676669453979256,
+      "frac_de_lt_500keV_pct": 51.47847009091414,
+      "frac_de_lt_1MeV_pct": 65.23126316541223
+    },
+    "mu_prim": {
+      "edep_weighted_mean_q": 0.9781525361871022,
+      "frac_de_lt_500keV_pct": 0.00015825653036622583,
+      "frac_de_lt_1MeV_pct": 0.00428737639558901
+    },
+    "mu_sec": {
+      "edep_weighted_mean_q": 0.8866157583784545,
+      "frac_de_lt_500keV_pct": 8.558491191272957,
+      "frac_de_lt_1MeV_pct": 14.987912745460804
+    },
+    "pi_K": {
+      "edep_weighted_mean_q": 0.9658462081536613,
+      "frac_de_lt_500keV_pct": 0.722575300903465,
+      "frac_de_lt_1MeV_pct": 2.6380586884466446
+    },
+    "proton": {
+      "edep_weighted_mean_q": 0.5097371639287512,
+      "frac_de_lt_500keV_pct": 24.72167689076452,
+      "frac_de_lt_1MeV_pct": 39.88616698712429
+    },
+    "light_ion": {
+      "edep_weighted_mean_q": 0.31084783246461073,
+      "frac_de_lt_500keV_pct": 0.19899101883297504,
+      "frac_de_lt_1MeV_pct": 0.8159320467416212
+    },
+    "heavy_ion": {
+      "edep_weighted_mean_q": 0.021127650795872897,
+      "frac_de_lt_500keV_pct": 27.38044935390689,
+      "frac_de_lt_1MeV_pct": 52.05466676091235
+    },
+    "gamma": {
+      "edep_weighted_mean_q": 0.23077653324924818,
+      "frac_de_lt_500keV_pct": 99.93584361310582,
+      "frac_de_lt_1MeV_pct": 99.9913398121344
+    }
+  },
+  "neutral_niel_audit": [
+    {
+      "truth_category": "CC_nue",
+      "sum_edep_all_mev": 275660308.2524848,
+      "sum_edep_gamma_mev": 1909.6688861536359,
+      "sum_vis_gamma_mev": 440.6701967398067,
+      "gamma_mean_q": 0.23075738413866273,
+      "pct_edep_gamma": 0.000692761645033248,
+      "sum_edep_niel_mev": 182.16428069111873,
+      "pct_edep_niel": 6.608288362076034e-05,
+      "sum_excluded_n_mev": 1132057.731389775,
+      "pct_excluded_n_of_all": 0.4106712854550291,
+      "sum_excluded_other_mev": 2.521370810432927,
+      "pct_excluded_other_of_all": 9.14665889484363e-07,
+      "n_vis_overshoot_total": 0
+    },
+    {
+      "truth_category": "CC_numu",
+      "sum_edep_all_mev": 126259893.23865208,
+      "sum_edep_gamma_mev": 698.5268332958931,
+      "sum_vis_gamma_mev": 161.2174392556052,
+      "gamma_mean_q": 0.2307963439212852,
+      "pct_edep_gamma": 0.0005532452272675076,
+      "sum_edep_niel_mev": 191.46007816965812,
+      "pct_edep_niel": 0.0001516396642342845,
+      "sum_excluded_n_mev": 1167702.331095015,
+      "pct_excluded_n_of_all": 0.9248402649033327,
+      "sum_excluded_other_mev": 2.724754482882986,
+      "pct_excluded_other_of_all": 2.1580522626712105e-06,
+      "n_vis_overshoot_total": 0
+    },
+    {
+      "truth_category": "CC_nutau",
+      "sum_edep_all_mev": 164123160.10260585,
+      "sum_edep_gamma_mev": 946.4891632978517,
+      "sum_vis_gamma_mev": 218.43686817501606,
+      "gamma_mean_q": 0.23078644388691846,
+      "pct_edep_gamma": 0.0005766944547656342,
+      "sum_edep_niel_mev": 229.7255314807669,
+      "pct_edep_niel": 0.00013997142836949278,
+      "sum_excluded_n_mev": 1359241.86032658,
+      "pct_excluded_n_of_all": 0.8281840658422704,
+      "sum_excluded_other_mev": 3.321233953834735,
+      "pct_excluded_other_of_all": 2.023622962023385e-06,
+      "n_vis_overshoot_total": 0
+    },
+    {
+      "truth_category": "NC_nu",
+      "sum_edep_all_mev": 116618203.08193067,
+      "sum_edep_gamma_mev": 641.5024001694792,
+      "sum_vis_gamma_mev": 148.05704984569658,
+      "gamma_mean_q": 0.23079734355877896,
+      "pct_edep_gamma": 0.0005500877077644462,
+      "sum_edep_niel_mev": 181.71246776251996,
+      "pct_edep_niel": 0.0001558182710420062,
+      "sum_excluded_n_mev": 1103471.7015051167,
+      "pct_excluded_n_of_all": 0.9462259513035606,
+      "sum_excluded_other_mev": 3.467442753635737,
+      "pct_excluded_other_of_all": 2.973328916069534e-06,
+      "n_vis_overshoot_total": 0
+    }
+  ]
+}
